@@ -1,0 +1,36 @@
+export const routerPathNames = {
+  login: '/login',
+  billing: '/app/billing',
+  dashboard: '/app/dashboard',
+  createInvoice: '/app/create-invoice',
+  invoiceList: '/app/invoice-list',
+  credit: {
+    customerBalance: '/app/credit/customer-balance',
+  },
+  users: {
+    create: '/app/users/create',
+    permission: '/app/users/permission',
+    specialPermission: '/app/users/special-permission',
+    attender: '/app/users/attender',
+    changePassword: '/app/users/change-password',
+    discount: '/app/users/discount',
+  },
+  admin: {
+    companyDetails: '/app/admin/company-details',
+    editBill: '/app/admin/edit-bill',
+    monthlyBills: '/app/admin/monthly-bills',
+    editLog: '/app/admin/edit-log',
+    changePaymentType: '/app/admin/change-payment-type',
+    exchange: '/app/admin/exchange',
+    billDateChangeReport: '/app/admin/bill-date-change-report',
+    cancelBillReport: '/app/admin/cancel-bill-report',
+    paymentTypeChangeReport: '/app/admin/payment-type-change-report',
+    exchangeReport: '/app/admin/exchange-report',
+  },
+  expense: {
+    type: '/app/expense/type',
+    entry: '/app/expense/entry',
+    report: '/app/expense/report',
+  },
+  orderList: '/app/order-list',
+};
