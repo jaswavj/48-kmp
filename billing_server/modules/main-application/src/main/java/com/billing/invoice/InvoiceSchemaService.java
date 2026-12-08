@@ -66,6 +66,8 @@ public class InvoiceSchemaService {
                             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
             );
             ensureColumn("em_invoice", "cus_address", "TEXT NULL");
+            ensureColumn("em_invoice", "start_meter", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
+            ensureColumn("em_invoice", "end_meter", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
             Integer type = jdbcTemplate.query(
                     "SELECT id FROM bill_type WHERE id = ?",
                     rs -> rs.next() ? rs.getInt(1) : 0,

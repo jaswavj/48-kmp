@@ -16,7 +16,7 @@
     "electron:build": "vite build --mode electron && node electron/patch-nsis.cjs && electron-builder --win nsis --config.win.signAndEditExecutable=false",
     "android:sync": "vite build --mode android && npx cap sync android",
     "android:open": "npx cap open android",
-    "android:apk": "vite build --mode android && npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:apk": "vite build --mode android && npx cap sync android && scripts\\assemble-debug.bat"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

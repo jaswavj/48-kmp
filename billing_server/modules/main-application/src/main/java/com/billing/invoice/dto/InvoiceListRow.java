@@ -17,6 +17,8 @@ public class InvoiceListRow {
     private Double chargeRate;
     private String startTime;
     private String endTime;
+    private Double startMeter;
+    private Double endMeter;
     private Integer totalMinutes;
     private Double vehicleCharge;
     private Double operatorCharge;

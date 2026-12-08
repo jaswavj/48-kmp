@@ -10,8 +10,11 @@ public class SaveInvoiceRequest {
     private String customerAddress;
     private String invoiceDate;
     private Long vehicleTypeId;
+    private Double chargeRate;
     private String startTime;
     private String endTime;
+    private Double startMeter;
+    private Double endMeter;
     private Double operatorCharge;
     private Integer payMode;
     private Integer payType;

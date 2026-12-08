@@ -1,3 +1,5 @@
+export type ChargeUnit = 'HOUR' | 'MIN' | 'METER';
+
 export type InvoiceRow = {
   id: number;
   invoiceNo: string;
@@ -12,6 +14,8 @@ export type InvoiceRow = {
   chargeRate?: number;
   startTime: string;
   endTime: string;
+  startMeter?: number;
+  endMeter?: number;
   totalMinutes: number;
   vehicleCharge: number;
   operatorCharge: number;
@@ -23,6 +27,27 @@ export type InvoiceRow = {
   paymentModeId?: number;
   paymentMode: string;
   paymentType?: number;
+};
+
+export const chargeUnitOf = (unit?: string): ChargeUnit => {
+  const u = String(unit || '').toUpperCase();
+  if (u === 'MIN') return 'MIN';
+  if (u === 'METER') return 'METER';
+  return 'HOUR';
+};
+
+export const unitSuffix = (unit?: string) => {
+  const u = chargeUnitOf(unit);
+  if (u === 'MIN') return 'min';
+  if (u === 'METER') return 'meter';
+  return 'hr';
+};
+
+export const meterUnitsOf = (start?: number | string, end?: number | string) => {
+  const from = Number(start) || 0;
+  const to = Number(end) || 0;
+  const units = Math.round((to - from) * 100) / 100;
+  return units > 0 ? units : 0;
 };
 
 export const PAY_TYPES: Record<number, string> = {

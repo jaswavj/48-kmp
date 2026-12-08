@@ -5,8 +5,8 @@ import { billingApi } from '../../../api/billing/billing-api-service';
 import { invoiceApi, invoiceData, invoiceError, invoicePage } from '../../../api/invoice/invoice-api-service';
 import ListPagination, { DEFAULT_PAGE_SIZE, emptyPage, type PageResult } from '../../components/ListPagination';
 import { routerPathNames } from '../../../routes/routerPathNames';
-import { downloadInvoicePdf } from './invoicePdf';
-import { formatDuration, n2, rupee, shortTime, type InvoiceRow } from './invoiceShared';
+import { downloadInvoicePdf, shareInvoiceWhatsApp } from './invoicePdf';
+import { chargeUnitOf, formatDuration, meterUnitsOf, n2, rupee, shortTime, unitSuffix, type InvoiceRow } from './invoiceShared';
 import './Invoice.css';
 
 type Customer = { id: number; name: string; phone: string; address?: string; dueBalance?: number };
@@ -18,7 +18,7 @@ const nowTime = () => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 const rateLabel = (t: VehicleType) =>
-  `${rupee(Number(t.chargeRate) || 0)} / ${t.chargeUnit === 'MIN' ? 'min' : 'hr'}`;
+  `${rupee(Number(t.chargeRate) || 0)} / ${unitSuffix(t.chargeUnit)}`;
 
 const durationMinutes = (start: string, end: string) => {
   if (!start || !end) return 0;
@@ -29,9 +29,13 @@ const durationMinutes = (start: string, end: string) => {
   return mins;
 };
 
-const vehicleChargeOf = (unit: string, rate: number, mins: number) => {
+const vehicleChargeOf = (unit: string, rate: number, mins: number, meters = 0) => {
+  if (chargeUnitOf(unit) === 'METER') {
+    if (meters <= 0) return 0;
+    return Math.round(meters * rate * 100) / 100;
+  }
   if (mins <= 0) return 0;
-  const value = unit === 'MIN' ? mins * rate : (mins / 60) * rate;
+  const value = chargeUnitOf(unit) === 'MIN' ? mins * rate : (mins / 60) * rate;
   return Math.round(value * 100) / 100;
 };
 
@@ -64,6 +68,10 @@ const CreateInvoicePage: React.FC = () => {
   const [vehicleTypeId, setVehicleTypeId] = useState(0);
   const [startTime, setStartTime] = useState(nowTime);
   const [endTime, setEndTime] = useState('');
+  const [startMeter, setStartMeter] = useState('');
+  const [endMeter, setEndMeter] = useState('');
+  const [chargeRate, setChargeRate] = useState('');
+  const [rateTouched, setRateTouched] = useState(false);
   const [operatorCharge, setOperatorCharge] = useState('0.00');
   const [payMode, setPayMode] = useState('1');
   const [payType, setPayType] = useState('0');
@@ -87,9 +95,13 @@ const CreateInvoicePage: React.FC = () => {
   const custSheetRef = useRef<HTMLDivElement>(null);
 
   const selected = types.find((t) => t.id === vehicleTypeId) || (typeSnap && typeSnap.id === vehicleTypeId ? typeSnap : undefined);
+  const unit = chargeUnitOf(selected?.chargeUnit);
+  const isMeter = unit === 'METER';
   const mins = durationMinutes(startTime, endTime);
+  const meters = meterUnitsOf(startMeter, endMeter);
   const overnight = Boolean(startTime && endTime && endTime < startTime);
-  const vehicleCharge = selected ? vehicleChargeOf(selected.chargeUnit, Number(selected.chargeRate) || 0, mins) : 0;
+  const liveRate = parseFloat(chargeRate) || 0;
+  const vehicleCharge = selected ? vehicleChargeOf(unit, liveRate, mins, meters) : 0;
   const operator = Math.max(0, parseFloat(operatorCharge) || 0);
   const total = Math.round((vehicleCharge + operator) * 100) / 100;
   const cash = parseFloat(cashPaid) || 0;
@@ -140,6 +152,11 @@ const CreateInvoicePage: React.FC = () => {
       setBankPaid(n2(total));
     }
   }, [total, payMode]);
+
+  useEffect(() => {
+    if (!selected || rateTouched) return;
+    setChargeRate(n2(Number(selected.chargeRate) || 0));
+  }, [selected?.id, selected?.chargeRate, rateTouched]);
 
   useEffect(() => {
     hitRef.current?.scrollIntoView({ block: 'nearest' });
@@ -310,7 +327,7 @@ const CreateInvoicePage: React.FC = () => {
   const openEditType = (t: VehicleType) => {
     setEditTypeId(t.id);
     setTypeName(t.name);
-    setTypeUnit(t.chargeUnit === 'MIN' ? 'MIN' : 'HOUR');
+    setTypeUnit(chargeUnitOf(t.chargeUnit));
     setTypeRate(n2(Number(t.chargeRate) || 0));
     setBlockType(false);
     setSheetOpen(true);
@@ -325,7 +342,7 @@ const CreateInvoicePage: React.FC = () => {
     const rate = parseFloat(typeRate) || 0;
     if (!editTypeId || !blockType) {
       if (rate <= 0) {
-        toast.warning('Enter charge per hour or minute');
+        toast.warning('Enter charge per hour, minute, or meter');
         return;
       }
     }
@@ -343,6 +360,7 @@ const CreateInvoicePage: React.FC = () => {
           chargeRate: rate,
         });
         toast.success(editTypeId ? 'Vehicle type updated' : 'Vehicle type added');
+        if (!editTypeId || vehicleTypeId === editTypeId) setRateTouched(false);
       }
       resetTypeForm();
       await loadTypes();
@@ -375,6 +393,10 @@ const CreateInvoicePage: React.FC = () => {
     setInvoiceDate(today());
     setStartTime(nowTime());
     setEndTime('');
+    setStartMeter('');
+    setEndMeter('');
+    setChargeRate('');
+    setRateTouched(false);
     setOperatorCharge('0.00');
     setPayMode('1');
     setPayType('0');
@@ -405,11 +427,15 @@ const CreateInvoicePage: React.FC = () => {
       setTypeSnap(inv.vehicleTypeId ? {
         id: Number(inv.vehicleTypeId),
         name: inv.vehicleTypeName || 'Type',
-        chargeUnit: inv.chargeUnit === 'MIN' ? 'MIN' : 'HOUR',
+        chargeUnit: chargeUnitOf(inv.chargeUnit),
         chargeRate: Number(inv.chargeRate) || 0,
       } : null);
       setStartTime(shortTime(inv.startTime));
       setEndTime(shortTime(inv.endTime));
+      setStartMeter(inv.startMeter != null ? String(inv.startMeter) : '');
+      setEndMeter(inv.endMeter != null ? String(inv.endMeter) : '');
+      setChargeRate(n2(Number(inv.chargeRate) || 0));
+      setRateTouched(true);
       setOperatorCharge(n2(Number(inv.operatorCharge) || 0));
       const mode = String(inv.paymentModeId || 1);
       setPayMode(mode);
@@ -435,8 +461,11 @@ const CreateInvoicePage: React.FC = () => {
     customerAddress: customerAddress.trim(),
     invoiceDate,
     vehicleTypeId,
-    startTime,
-    endTime,
+    chargeRate: liveRate,
+    startTime: isMeter ? '00:00' : startTime,
+    endTime: isMeter ? '00:00' : endTime,
+    startMeter: isMeter ? parseFloat(startMeter) || 0 : 0,
+    endMeter: isMeter ? parseFloat(endMeter) || 0 : 0,
     operatorCharge: operator,
     payMode: Number(payMode),
     payType: payMode === '1' ? 0 : Number(payType),
@@ -456,6 +485,18 @@ const CreateInvoicePage: React.FC = () => {
     }
   };
 
+  const openWhatsApp = async (id: number) => {
+    if (!id) return;
+    setPdfBusy(id);
+    try {
+      await shareInvoiceWhatsApp(id);
+    } catch (err) {
+      toast.error(invoiceError(err, 'Could not share on WhatsApp'));
+    } finally {
+      setPdfBusy(0);
+    }
+  };
+
   const saveInvoice = async () => {
     if (!vehicleTypeId) {
       toast.warning('Please select a vehicle type');
@@ -465,12 +506,20 @@ const CreateInvoicePage: React.FC = () => {
       toast.warning('Please select a date');
       return;
     }
-    if (!startTime || !endTime) {
+    if (isMeter) {
+      if (meters <= 0) {
+        toast.warning('End meter must be greater than starting meter');
+        return;
+      }
+    } else if (!startTime || !endTime) {
       toast.warning('Enter starting and end time');
       return;
-    }
-    if (mins <= 0) {
+    } else if (mins <= 0) {
       toast.warning('End time must be after start time');
+      return;
+    }
+    if (liveRate <= 0) {
+      toast.warning('Enter cost of type');
       return;
     }
     if (overPaid) {
@@ -491,6 +540,9 @@ const CreateInvoicePage: React.FC = () => {
       toast.success(`Invoice ${res.invoiceNo} ${savedId ? 'updated' : 'saved'}`);
       resetInvoice();
       setLastPdf(pdfId ? { id: pdfId, no: res.invoiceNo } : null);
+      if (pdfId) {
+        void downloadInvoicePdf(pdfId).catch((err) => toast.error(invoiceError(err, 'Could not download PDF')));
+      }
       if (editParam > 0) {
         navigate(routerPathNames.createInvoice, { replace: true });
       }
@@ -501,12 +553,13 @@ const CreateInvoicePage: React.FC = () => {
     }
   };
 
-  const canSave = !busy && !overPaid && !needsCustomer && vehicleTypeId > 0 && mins > 0 && total > 0;
+  const canSave = !busy && !overPaid && !needsCustomer && vehicleTypeId > 0 && liveRate > 0 && total > 0
+    && (isMeter ? meters > 0 : mins > 0);
 
   const typeSummary = useMemo(() => {
     if (!selected) return 'Select a vehicle type';
-    return `${selected.name} · ${rateLabel(selected)}`;
-  }, [selected]);
+    return `${selected.name} · ${rupee(liveRate)} / ${unitSuffix(unit)}`;
+  }, [selected, liveRate, unit]);
 
   const selectedInList = types.some((t) => t.id === vehicleTypeId);
 
@@ -530,6 +583,14 @@ const CreateInvoicePage: React.FC = () => {
             >
               <i className="fas fa-file-pdf" /> {pdfBusy === editId ? 'PDF…' : 'PDF'}
             </button>
+            <button
+              className="inv-btn inv-btn-wa"
+              type="button"
+              disabled={pdfBusy === editId}
+              onClick={() => void openWhatsApp(editId)}
+            >
+              <i className="fab fa-whatsapp" /> WhatsApp
+            </button>
             <button className="inv-btn inv-btn-outline" type="button" onClick={leaveEdit}>Cancel edit</button>
           </div>
         </div>
@@ -552,6 +613,14 @@ const CreateInvoicePage: React.FC = () => {
               onClick={() => void openPdf(lastPdf.id)}
             >
               <i className="fas fa-file-pdf" /> {pdfBusy === lastPdf.id ? 'Preparing…' : 'Download PDF'}
+            </button>
+            <button
+              className="inv-btn inv-btn-wa"
+              type="button"
+              disabled={pdfBusy === lastPdf.id}
+              onClick={() => void openWhatsApp(lastPdf.id)}
+            >
+              <i className="fab fa-whatsapp" /> WhatsApp
             </button>
           </div>
         </div>
@@ -651,7 +720,10 @@ const CreateInvoicePage: React.FC = () => {
                   key={t.id}
                   type="button"
                   className={`inv-type ${vehicleTypeId === t.id ? 'on' : ''}`}
-                  onClick={() => setVehicleTypeId(t.id)}
+                  onClick={() => {
+                    setRateTouched(false);
+                    setVehicleTypeId(t.id);
+                  }}
                   onDoubleClick={() => openEditType(t)}
                 >
                   <strong>{t.name}</strong>
@@ -662,23 +734,82 @@ const CreateInvoicePage: React.FC = () => {
                 + Add type
               </button>
             </div>
-            {types.length === 0 && <p className="inv-hint">Add a vehicle type to set the hourly or per-minute charge.</p>}
+            {types.length === 0 && <p className="inv-hint">Add a vehicle type to set the hourly, per-minute, or per-meter charge.</p>}
           </div>
-          <div className="inv-fg">
-            <label>Starting time <span className="req">*</span></label>
-            <input className="inv-inp" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          </div>
-          <div className="inv-fg">
-            <label>End time <span className="req">*</span></label>
-            <input className="inv-inp" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          {!isMeter && (
+            <>
+              <div className="inv-fg">
+                <label>Starting time <span className="req">*</span></label>
+                <input className="inv-inp" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+              </div>
+              <div className="inv-fg">
+                <label>End time <span className="req">*</span></label>
+                <input className="inv-inp" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+              </div>
+            </>
+          )}
+          {isMeter && (
+            <>
+              <div className="inv-fg">
+                <label>Starting meter <span className="req">*</span></label>
+                <input
+                  className="inv-inp"
+                  inputMode="decimal"
+                  value={startMeter}
+                  onFocus={selectOnFocus}
+                  onMouseUp={keepSelectOnMouseUp}
+                  onChange={(e) => setStartMeter(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+              <div className="inv-fg">
+                <label>End meter <span className="req">*</span></label>
+                <input
+                  className="inv-inp"
+                  inputMode="decimal"
+                  value={endMeter}
+                  onFocus={selectOnFocus}
+                  onMouseUp={keepSelectOnMouseUp}
+                  onChange={(e) => setEndMeter(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+            </>
+          )}
+          <div className="inv-fg span-2">
+            <label>Cost / {unitSuffix(unit)} <span className="req">*</span></label>
+            <input
+              className="inv-inp"
+              inputMode="decimal"
+              value={chargeRate}
+              onFocus={selectOnFocus}
+              onMouseUp={keepSelectOnMouseUp}
+              onChange={(e) => {
+                const next = e.target.value;
+                setRateTouched(true);
+                setChargeRate(next);
+                const rate = parseFloat(next) || 0;
+                setTypes((prev) => prev.map((t) => (t.id === vehicleTypeId ? { ...t, chargeRate: rate } : t)));
+              }}
+              placeholder="0.00"
+            />
           </div>
         </div>
-        {overnight && mins > 0 && <p className="inv-hint">Overnight job — billed into next day.</p>}
+        {!isMeter && overnight && mins > 0 && <p className="inv-hint">Overnight job — billed into next day.</p>}
+        {isMeter && meters > 0 && <p className="inv-hint ok">Meter used {meters} · {rupee(liveRate)} × {meters} = {rupee(vehicleCharge)}</p>}
         <div className="inv-sums" style={{ marginTop: 12 }}>
-          <div className="inv-sum">
-            <span>Total time</span>
-            <strong>{formatDuration(mins)}</strong>
-          </div>
+          {!isMeter && (
+            <div className="inv-sum">
+              <span>Total time</span>
+              <strong>{formatDuration(mins)}</strong>
+            </div>
+          )}
+          {isMeter && (
+            <div className="inv-sum">
+              <span>Total meter</span>
+              <strong>{meters || '—'}</strong>
+            </div>
+          )}
           <div className="inv-sum">
             <span>Vehicle charge</span>
             <strong>{rupee(vehicleCharge)}</strong>
@@ -900,6 +1031,7 @@ const CreateInvoicePage: React.FC = () => {
                 <div className="inv-unit">
                   <button type="button" className={typeUnit === 'HOUR' ? 'on' : ''} onClick={() => setTypeUnit('HOUR')}>Per hour</button>
                   <button type="button" className={typeUnit === 'MIN' ? 'on' : ''} onClick={() => setTypeUnit('MIN')}>Per minute</button>
+                  <button type="button" className={typeUnit === 'METER' ? 'on' : ''} onClick={() => setTypeUnit('METER')}>Per meter</button>
                 </div>
               </div>
               <div className="inv-fg" style={{ marginTop: 10 }}>

@@ -159,8 +159,7 @@ CREATE TABLE `customer_account` (
 /*Data for the table `customer_account` */
 
 insert  into `customer_account`(`id`,`customer_id`,`advance`,`balance`,`branch_id`) values 
-(1,1,0.00,0.00,1),
-(2,2,0.00,30.00,1);
+(2,2,0.00,0.00,1);
 
 /*Table structure for table `customers` */
 
@@ -189,8 +188,7 @@ CREATE TABLE `customers` (
 /*Data for the table `customers` */
 
 insert  into `customers`(`id`,`name`,`phone_number`,`address`,`date`,`time`,`is_eligible_for_commission`,`is_active`,`gstin`,`is_gst`,`salesman`,`area`,`credit_limit`,`local`,`exchange_point`,`branch_id`) values 
-(1,'Jaswa Vijay','8667214152','19-120 Joseph Colony\nThittuvilai, Boothapandi','2026-12-07','21:34:04',0,1,'',0,NULL,NULL,0.00,1,0.000,1),
-(2,'jaswas','8667214152','','2026-12-07','21:45:08',0,1,'',0,NULL,NULL,0.00,1,0.000,1);
+(2,'Jaswa','8667214152','sss','2026-12-08','12:16:32',0,1,'',0,NULL,NULL,0.00,1,0.000,1);
 
 /*Table structure for table `customers_exchange_point` */
 
@@ -267,16 +265,17 @@ CREATE TABLE `em_invoice` (
   `is_cancelled` int NOT NULL DEFAULT '0',
   `branch_id` int DEFAULT NULL,
   `cus_address` text,
+  `start_meter` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `end_meter` decimal(12,2) NOT NULL DEFAULT '0.00',
   PRIMARY KEY (`id`),
   KEY `idx_em_invoice_date` (`invoice_date`),
   KEY `idx_em_invoice_customer` (`customer_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `em_invoice` */
 
-insert  into `em_invoice`(`id`,`invoice_no`,`invoice_date`,`customer_id`,`cus_name`,`cus_phone`,`vehicle_type_id`,`vehicle_type_name`,`charge_unit`,`charge_rate`,`start_time`,`end_time`,`total_minutes`,`vehicle_charge`,`operator_charge`,`total_charge`,`cash_paid`,`bank_paid`,`paid`,`balance`,`is_balance`,`payment_mode`,`payment_type`,`uid`,`entry_date`,`entry_time`,`is_cancelled`,`branch_id`,`cus_address`) values 
-(1,'26-1','2026-12-07',1,'jaswa','8667214152',1,'JCB','HOUR',1000.00,'15:31:00','21:33:00',362,6033.33,100.00,6133.33,6133.33,0.00,6133.33,0.00,0,1,0,1,'2026-12-07','21:34:04',0,1,'19-120 Joseph Colony\nThittuvilai, Boothapandi'),
-(2,'26-2','2026-12-07',2,'jaswas','8667214152',2,'TIPPER','MIN',10.00,'21:44:00','21:48:00',4,40.00,50.00,90.00,0.00,50.00,50.00,40.00,1,2,1,1,'2026-12-07','21:45:08',0,1,NULL);
+insert  into `em_invoice`(`id`,`invoice_no`,`invoice_date`,`customer_id`,`cus_name`,`cus_phone`,`vehicle_type_id`,`vehicle_type_name`,`charge_unit`,`charge_rate`,`start_time`,`end_time`,`total_minutes`,`vehicle_charge`,`operator_charge`,`total_charge`,`cash_paid`,`bank_paid`,`paid`,`balance`,`is_balance`,`payment_mode`,`payment_type`,`uid`,`entry_date`,`entry_time`,`is_cancelled`,`branch_id`,`cus_address`,`start_meter`,`end_meter`) values 
+(1,'26-1','2026-12-08',2,'Jaswa','8667214152',1,'JCB','METER',1000.00,'12:53:00','13:16:00',23,5000.00,100.00,5100.00,5100.00,0.00,5100.00,0.00,0,1,0,1,'2026-12-08','12:16:32',0,1,'sss',650.00,655.00);
 
 /*Table structure for table `em_vehicle_type` */
 
@@ -295,7 +294,7 @@ CREATE TABLE `em_vehicle_type` (
 /*Data for the table `em_vehicle_type` */
 
 insert  into `em_vehicle_type`(`id`,`name`,`charge_unit`,`charge_rate`,`is_active`,`branch_id`) values 
-(1,'JCB','HOUR',1000.00,1,1),
+(1,'JCB','METER',1000.00,1,1),
 (2,'TIPPER','MIN',10.00,1,1);
 
 /*Table structure for table `expense_entry` */
@@ -315,12 +314,9 @@ CREATE TABLE `expense_entry` (
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `type` (`exp_type`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `expense_entry` */
-
-insert  into `expense_entry`(`id`,`exp_type`,`content`,`amount`,`description`,`exc_date_time`,`entry_date_time`,`is_active`,`uid`,`branch_id`) values 
-(1,2,'a',100.00,'','2026-12-07 22:17:00','2026-12-07 22:17:16',1,1,1);
 
 /*Table structure for table `expense_type` */
 
@@ -332,13 +328,9 @@ CREATE TABLE `expense_type` (
   `is_active` int DEFAULT '1',
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `expense_type` */
-
-insert  into `expense_type`(`id`,`type`,`is_active`,`branch_id`) values 
-(1,'Tea',1,1),
-(2,'Petrol',1,1);
 
 /*Table structure for table `gstin` */
 
@@ -610,12 +602,9 @@ CREATE TABLE `prod_bill_due` (
   `time` time NOT NULL,
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `prod_bill_due` */
-
-insert  into `prod_bill_due`(`id`,`customer_id`,`amount`,`cash_paid`,`bank_paid`,`balance`,`pay_mode`,`pay_type`,`txn_type`,`notes`,`uid`,`date`,`time`,`branch_id`) values 
-(1,2,10.000,0.000,10.000,30.000,2,1,'COLLECTION',NULL,1,'2026-12-07','21:54:57',1);
 
 /*Table structure for table `prod_bill_due_collection` */
 
@@ -878,15 +867,12 @@ CREATE TABLE `prod_ledger` (
   KEY `idx_customer` (`customer_id`),
   KEY `idx_supplier` (`supplier_id`),
   KEY `idx_date_time` (`date_time`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `prod_ledger` */
 
 insert  into `prod_ledger`(`id`,`bill_type`,`bill_id`,`customer_id`,`supplier_id`,`payment_mode`,`bill_amount`,`cash_paid`,`bank_paid`,`payment_type`,`uid`,`date_time`,`branch_id`) values 
-(1,13,1,1,NULL,1,6133.33,6133.33,0.00,0,1,'2026-12-07 21:34:04',1),
-(2,13,2,2,NULL,2,90.00,0.00,50.00,1,1,'2026-12-07 21:45:08',1),
-(3,2,1,2,NULL,2,10.00,0.00,10.00,1,1,'2026-12-07 21:54:57',1),
-(4,9,1,NULL,NULL,1,100.00,100.00,0.00,0,1,'2026-12-07 22:17:16',1);
+(1,13,1,2,NULL,1,5100.00,5100.00,0.00,0,1,'2026-12-08 12:16:32',1);
 
 /*Table structure for table `prod_lifecycle` */
 

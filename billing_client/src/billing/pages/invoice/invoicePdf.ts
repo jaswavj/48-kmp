@@ -1,8 +1,9 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { toast } from 'react-toastify';
 import { invoiceApi, invoiceData } from '../../../api/invoice/invoice-api-service';
 import jcb from '../../../assets/images/jcb.png';
-import { shortTime } from './invoiceShared';
+import { chargeUnitOf, meterUnitsOf, shortTime, unitSuffix } from './invoiceShared';
 
 export type InvoicePrint = {
   id: number;
@@ -16,6 +17,8 @@ export type InvoicePrint = {
   chargeRate?: number;
   startTime?: string;
   endTime?: string;
+  startMeter?: number;
+  endMeter?: number;
   totalMinutes?: number;
   vehicleCharge?: number;
   operatorCharge?: number;
@@ -53,7 +56,7 @@ const durationLabel = (mins: number) => {
 const rateText = (data: InvoicePrint) => {
   const rate = Number(data.chargeRate) || 0;
   if (rate <= 0) return '';
-  return `${money(rate)} / ${data.chargeUnit === 'MIN' ? 'min' : 'hr'}`;
+  return `${money(rate)} / ${unitSuffix(data.chargeUnit)}`;
 };
 
 const phonesFrom = (address?: string) =>
@@ -94,6 +97,10 @@ const buildBillHtml = (data: InvoicePrint) => {
   const end = shortTime(data.endTime) || '—';
   const mins = Number(data.totalMinutes) || 0;
   const duration = durationLabel(mins);
+  const isMeter = chargeUnitOf(data.chargeUnit) === 'METER';
+  const startM = Number(data.startMeter) || 0;
+  const endM = Number(data.endMeter) || 0;
+  const meters = meterUnitsOf(startM, endM);
   const vehicle = data.vehicleTypeName || '—';
   const rate = rateText(data);
   const vehicleAmt = Number(data.vehicleCharge) || 0;
@@ -145,9 +152,9 @@ const buildBillHtml = (data: InvoicePrint) => {
           </div>
 
           <div class="kmp-fields">
-            ${field('வேலை முடிந்த நேரம்', 'End Time', end)}
-            ${field('வேலை ஆரம்ப நேரம்', 'Start Time', start)}
-            ${field('மொத்த நேரம்', 'Total Time', duration)}
+            ${isMeter ? field('தொடக்க மீட்டர்', 'Starting Meter', String(startM)) : field('வேலை ஆரம்ப நேரம்', 'Start Time', start)}
+            ${isMeter ? field('முடிவு மீட்டர்', 'End Meter', String(endM)) : field('வேலை முடிந்த நேரம்', 'End Time', end)}
+            ${isMeter ? field('மொத்த மீட்டர்', 'Total Meter', String(meters)) : field('மொத்த நேரம்', 'Total Time', duration)}
             ${field('தொகை', 'Hire Amount', money(vehicleAmt))}
             ${field('ஆபரேட்டர் படி', 'Operator Charge', money(operatorAmt))}
             ${field('மொத்த தொகை', 'Total Amount', money(total), 'kmp-total')}
@@ -362,7 +369,7 @@ const mountBill = (data: InvoicePrint) => {
   return host;
 };
 
-export const downloadInvoicePdf = async (id: number) => {
+const buildInvoicePdf = async (id: number) => {
   const data = invoiceData<InvoicePrint>(await invoiceApi.print(id));
   const host = mountBill(data);
   const bill = host.querySelector('.kmp-bill') as HTMLElement;
@@ -394,8 +401,67 @@ export const downloadInvoicePdf = async (id: number) => {
     const w = (canvas.width * h) / canvas.height;
     const x = (pageW - w) / 2;
     pdf.addImage(canvas.toDataURL('image/png', 1), 'PNG', x, margin, w, h);
-    downloadBlob(pdf.output('blob'), `Bill_${safeFile(data.invoiceNo || String(id))}.pdf`);
+    const filename = `Bill_${safeFile(data.invoiceNo || String(id))}.pdf`;
+    return { data, filename, blob: pdf.output('blob') as Blob };
   } finally {
     host.remove();
   }
+};
+
+export const downloadInvoicePdf = async (id: number) => {
+  const { blob, filename } = await buildInvoicePdf(id);
+  downloadBlob(blob, filename);
+};
+
+const waText = (data: InvoicePrint) => {
+  const shop = data.companyName || 'KMP Earth Movers';
+  const customer = hasVal(data.customerName) ? String(data.customerName).trim() : 'Customer';
+  const isMeter = chargeUnitOf(data.chargeUnit) === 'METER';
+  const job = isMeter
+    ? `Meter: ${Number(data.startMeter) || 0} - ${Number(data.endMeter) || 0} (${meterUnitsOf(data.startMeter, data.endMeter)})`
+    : `Time: ${shortTime(data.startTime) || '—'} - ${shortTime(data.endTime) || '—'} (${durationLabel(Number(data.totalMinutes) || 0)})`;
+  const rate = rateText(data);
+  const due = Number(data.balance) || 0;
+  return [
+    `*${shop}*`,
+    `Dear ${customer},`,
+    `*Hire Bill #${data.invoiceNo || ''}*`,
+    `Date: ${fmtDate(data.invoiceDate)}`,
+    `Vehicle: ${data.vehicleTypeName || '—'}${rate ? ` · ${rate}` : ''}`,
+    job,
+    `Hire amount: ${money(Number(data.vehicleCharge) || 0)}`,
+    `Operator: ${money(Number(data.operatorCharge) || 0)}`,
+    `*Total: ${money(Number(data.totalCharge) || 0)}*`,
+    `Paid: ${money(Number(data.paid) || 0)}`,
+    due > 0.001 ? `*Due: ${money(due)}*` : '',
+    'PDF downloaded. Please attach the bill PDF in WhatsApp.',
+    'Thank you.',
+  ].filter(Boolean).join('\n');
+};
+
+export const shareInvoiceWhatsApp = async (id: number) => {
+  const { data, blob, filename } = await buildInvoicePdf(id);
+  downloadBlob(blob, filename);
+  const text = waText(data);
+  const file = new File([blob], filename, { type: 'application/pdf' });
+  const canFileShare =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [file] });
+  if (canFileShare) {
+    try {
+      await navigator.share({ files: [file], title: `Bill ${data.invoiceNo || id}`, text });
+      return;
+    } catch (err: any) {
+      if (String(err?.name || '') === 'AbortError') return;
+    }
+  }
+  const digits = (data.customerPhone || '').replace(/\D/g, '');
+  if (digits.length < 10) {
+    toast.success('PDF downloaded. Add customer phone to share on WhatsApp.');
+    return;
+  }
+  const waPhone = digits.length === 10 ? `91${digits}` : digits;
+  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank');
+  toast.success('PDF downloaded. Attach it in WhatsApp.');
 };

@@ -7,8 +7,8 @@ import { RootState } from '../../../state/store';
 import { routerPathNames } from '../../../routes/routerPathNames';
 import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPagination';
 import { hasModuleAccess, MENU_MODULE } from '../../config/menu.config';
-import { downloadInvoicePdf } from './invoicePdf';
-import { formatDuration, PAY_TYPES, rupee, shortTime, type InvoiceRow } from './invoiceShared';
+import { downloadInvoicePdf, shareInvoiceWhatsApp } from './invoicePdf';
+import { chargeUnitOf, formatDuration, meterUnitsOf, PAY_TYPES, rupee, shortTime, type InvoiceRow } from './invoiceShared';
 import './Invoice.css';
 
 const isoLocal = (d: Date) => {
@@ -58,6 +58,17 @@ const InvoiceListPage: React.FC = () => {
       await downloadInvoicePdf(id);
     } catch (err) {
       toast.error(invoiceError(err, 'Could not download PDF'));
+    } finally {
+      setPdfBusy(0);
+    }
+  };
+
+  const openWhatsApp = async (id: number) => {
+    setPdfBusy(id);
+    try {
+      await shareInvoiceWhatsApp(id);
+    } catch (err) {
+      toast.error(invoiceError(err, 'Could not share on WhatsApp'));
     } finally {
       setPdfBusy(0);
     }
@@ -132,7 +143,14 @@ const InvoiceListPage: React.FC = () => {
               </div>
               <div className="inv-list-grid">
                 <div><label>Type</label><span>{row.vehicleTypeName || '—'}</span></div>
-                <div><label>Time</label><span>{shortTime(row.startTime)}–{shortTime(row.endTime)} · {formatDuration(Number(row.totalMinutes) || 0)}</span></div>
+                {chargeUnitOf(row.chargeUnit) === 'METER' ? (
+                  <div>
+                    <label>Meter</label>
+                    <span>{Number(row.startMeter) || 0}–{Number(row.endMeter) || 0} · {meterUnitsOf(row.startMeter, row.endMeter)}</span>
+                  </div>
+                ) : (
+                  <div><label>Time</label><span>{shortTime(row.startTime)}–{shortTime(row.endTime)} · {formatDuration(Number(row.totalMinutes) || 0)}</span></div>
+                )}
                 <div><label>Vehicle</label><span>{rupee(Number(row.vehicleCharge) || 0)}</span></div>
                 <div><label>Operator</label><span>{rupee(Number(row.operatorCharge) || 0)}</span></div>
                 <div>
@@ -152,6 +170,14 @@ const InvoiceListPage: React.FC = () => {
                   onClick={() => void openPdf(row.id)}
                 >
                   <i className="fas fa-file-pdf" /> {pdfBusy === row.id ? 'PDF…' : 'PDF'}
+                </button>
+                <button
+                  className="inv-btn inv-btn-wa"
+                  type="button"
+                  disabled={pdfBusy === row.id}
+                  onClick={() => void openWhatsApp(row.id)}
+                >
+                  <i className="fab fa-whatsapp" /> WhatsApp
                 </button>
                 {canCreate && (
                   <button

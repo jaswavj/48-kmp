@@ -193,14 +193,22 @@ public class InvoiceService {
         }
         VehicleTypeData type = loadType(typeId, true);
         String date = required(request.getInvoiceDate(), "Please select a date");
-        LocalTime start = parseTime(request.getStartTime(), "Starting time is required");
-        LocalTime end = parseTime(request.getEndTime(), "End time is required");
-        int minutes = durationMinutes(start, end);
-        if (minutes <= 0) {
-            throw new RuntimeException("End time must be after start time");
+        LocalTime start;
+        LocalTime end;
+        int minutes;
+        if ("METER".equals(type.getChargeUnit())) {
+            start = LocalTime.MIDNIGHT;
+            end = LocalTime.MIDNIGHT;
+            minutes = 0;
+        } else {
+            start = parseTime(request.getStartTime(), "Starting time is required");
+            end = parseTime(request.getEndTime(), "End time is required");
+            minutes = durationMinutes(start, end);
         }
+        JobCharge job = jobCharge(type, request, minutes);
+        persistTypeRate(type.getId(), job.rate());
         double operator = round2(Math.max(0, nz(request.getOperatorCharge())));
-        double vehicleCharge = vehicleCharge(type.getChargeUnit(), type.getChargeRate(), minutes);
+        double vehicleCharge = job.vehicleCharge();
         double total = round2(vehicleCharge + operator);
 
         Long customerId = resolveCustomer(request);
@@ -236,9 +244,9 @@ public class InvoiceService {
             PreparedStatement ps = con.prepareStatement(
                     "INSERT INTO em_invoice (invoice_no, invoice_date, customer_id, cus_name, cus_phone, cus_address, "
                             + "vehicle_type_id, vehicle_type_name, charge_unit, charge_rate, start_time, end_time, "
-                            + "total_minutes, vehicle_charge, operator_charge, total_charge, cash_paid, bank_paid, "
+                            + "start_meter, end_meter, total_minutes, vehicle_charge, operator_charge, total_charge, cash_paid, bank_paid, "
                             + "paid, balance, is_balance, payment_mode, payment_type, uid, entry_date, entry_time, is_cancelled) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), CURTIME(), 0)",
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), CURTIME(), 0)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, invoiceNo);
@@ -254,21 +262,23 @@ public class InvoiceService {
             ps.setLong(7, type.getId());
             ps.setString(8, type.getName());
             ps.setString(9, type.getChargeUnit());
-            ps.setDouble(10, type.getChargeRate());
+            ps.setDouble(10, job.rate());
             ps.setString(11, start.toString());
             ps.setString(12, end.toString());
-            ps.setInt(13, minutes);
-            ps.setDouble(14, vehicleCharge);
-            ps.setDouble(15, operator);
-            ps.setDouble(16, total);
-            ps.setDouble(17, cashPaid);
-            ps.setDouble(18, bankPaid);
-            ps.setDouble(19, paid);
-            ps.setDouble(20, balance);
-            ps.setInt(21, balance > 0.001 ? 1 : 0);
-            ps.setInt(22, mode);
-            ps.setInt(23, payType);
-            ps.setLong(24, uid);
+            ps.setDouble(13, job.startMeter());
+            ps.setDouble(14, job.endMeter());
+            ps.setInt(15, minutes);
+            ps.setDouble(16, vehicleCharge);
+            ps.setDouble(17, operator);
+            ps.setDouble(18, total);
+            ps.setDouble(19, cashPaid);
+            ps.setDouble(20, bankPaid);
+            ps.setDouble(21, paid);
+            ps.setDouble(22, balance);
+            ps.setInt(23, balance > 0.001 ? 1 : 0);
+            ps.setInt(24, mode);
+            ps.setInt(25, payType);
+            ps.setLong(26, uid);
             return ps;
         }, keys);
         long invoiceId = requireGeneratedId(keys);
@@ -293,7 +303,7 @@ public class InvoiceService {
     public PageResult<InvoiceListRow> list(String query, String from, String to, int page, int size) {
         StringBuilder sql = new StringBuilder(
                 "SELECT id, invoice_no, invoice_date, customer_id, cus_name, cus_phone, cus_address, vehicle_type_id, "
-                        + "vehicle_type_name, charge_unit, charge_rate, start_time, end_time, total_minutes, "
+                        + "vehicle_type_name, charge_unit, charge_rate, start_time, end_time, start_meter, end_meter, total_minutes, "
                         + "vehicle_charge, operator_charge, total_charge, cash_paid, bank_paid, paid, balance, "
                         + "payment_mode, payment_type "
                         + "FROM em_invoice WHERE is_cancelled = 0 "
@@ -322,7 +332,7 @@ public class InvoiceService {
     public InvoiceListRow get(Long id) {
         List<InvoiceListRow> rows = jdbcTemplate.query(
                 "SELECT id, invoice_no, invoice_date, customer_id, cus_name, cus_phone, cus_address, vehicle_type_id, "
-                        + "vehicle_type_name, charge_unit, charge_rate, start_time, end_time, total_minutes, "
+                        + "vehicle_type_name, charge_unit, charge_rate, start_time, end_time, start_meter, end_meter, total_minutes, "
                         + "vehicle_charge, operator_charge, total_charge, cash_paid, bank_paid, paid, balance, "
                         + "payment_mode, payment_type "
                         + "FROM em_invoice WHERE id = ? AND is_cancelled = 0",
@@ -370,14 +380,22 @@ public class InvoiceService {
         }
         VehicleTypeData type = loadType(typeId, false);
         String date = required(request.getInvoiceDate(), "Please select a date");
-        LocalTime start = parseTime(request.getStartTime(), "Starting time is required");
-        LocalTime end = parseTime(request.getEndTime(), "End time is required");
-        int minutes = durationMinutes(start, end);
-        if (minutes <= 0) {
-            throw new RuntimeException("End time must be after start time");
+        LocalTime start;
+        LocalTime end;
+        int minutes;
+        if ("METER".equals(type.getChargeUnit())) {
+            start = LocalTime.MIDNIGHT;
+            end = LocalTime.MIDNIGHT;
+            minutes = 0;
+        } else {
+            start = parseTime(request.getStartTime(), "Starting time is required");
+            end = parseTime(request.getEndTime(), "End time is required");
+            minutes = durationMinutes(start, end);
         }
+        JobCharge job = jobCharge(type, request, minutes);
+        persistTypeRate(type.getId(), job.rate());
         double operator = round2(Math.max(0, nz(request.getOperatorCharge())));
-        double vehicleCharge = vehicleCharge(type.getChargeUnit(), type.getChargeRate(), minutes);
+        double vehicleCharge = job.vehicleCharge();
         double total = round2(vehicleCharge + operator);
 
         Long customerId = resolveCustomer(request);
@@ -409,7 +427,7 @@ public class InvoiceService {
 
         jdbcTemplate.update(
                 "UPDATE em_invoice SET invoice_date=?, customer_id=?, cus_name=?, cus_phone=?, cus_address=?, vehicle_type_id=?, "
-                        + "vehicle_type_name=?, charge_unit=?, charge_rate=?, start_time=?, end_time=?, total_minutes=?, "
+                        + "vehicle_type_name=?, charge_unit=?, charge_rate=?, start_time=?, end_time=?, start_meter=?, end_meter=?, total_minutes=?, "
                         + "vehicle_charge=?, operator_charge=?, total_charge=?, cash_paid=?, bank_paid=?, paid=?, "
                         + "balance=?, is_balance=?, payment_mode=?, payment_type=?, uid=? WHERE id=? AND is_cancelled=0",
                 date,
@@ -420,9 +438,11 @@ public class InvoiceService {
                 type.getId(),
                 type.getName(),
                 type.getChargeUnit(),
-                type.getChargeRate(),
+                job.rate(),
                 start.toString(),
                 end.toString(),
+                job.startMeter(),
+                job.endMeter(),
                 minutes,
                 vehicleCharge,
                 operator,
@@ -498,6 +518,8 @@ public class InvoiceService {
         row.setChargeRate(rs.getDouble("charge_rate"));
         row.setStartTime(asStr(rs.getObject("start_time")));
         row.setEndTime(asStr(rs.getObject("end_time")));
+        row.setStartMeter(rs.getDouble("start_meter"));
+        row.setEndMeter(rs.getDouble("end_meter"));
         row.setTotalMinutes(rs.getInt("total_minutes"));
         row.setVehicleCharge(rs.getDouble("vehicle_charge"));
         row.setOperatorCharge(rs.getDouble("operator_charge"));
@@ -554,11 +576,49 @@ public class InvoiceService {
     }
 
     static double vehicleCharge(String unit, Double rate, int minutes) {
+        return vehicleCharge(unit, rate, minutes, 0);
+    }
+
+    static double vehicleCharge(String unit, Double rate, int minutes, double meterUnits) {
         double r = nz(rate);
+        if ("METER".equals(unit)) {
+            return round2(Math.max(0, meterUnits) * r);
+        }
         if ("MIN".equals(unit)) {
             return round2(minutes * r);
         }
         return round2((minutes / 60.0) * r);
+    }
+
+    private record JobCharge(double rate, double startMeter, double endMeter, double vehicleCharge) {}
+
+    private JobCharge jobCharge(VehicleTypeData type, SaveInvoiceRequest request, int minutes) {
+        String unit = type.getChargeUnit();
+        double rate = round2(nz(request.getChargeRate()) > 0 ? request.getChargeRate() : type.getChargeRate());
+        if (rate <= 0) {
+            throw new RuntimeException("Enter a charge greater than 0");
+        }
+        double startMeter = round2(Math.max(0, nz(request.getStartMeter())));
+        double endMeter = round2(Math.max(0, nz(request.getEndMeter())));
+        if ("METER".equals(unit)) {
+            if (endMeter <= startMeter) {
+                throw new RuntimeException("End meter must be greater than starting meter");
+            }
+        } else if (minutes <= 0) {
+            throw new RuntimeException("End time must be after start time");
+        }
+        double meterUnits = "METER".equals(unit) ? round2(endMeter - startMeter) : 0;
+        return new JobCharge(rate, startMeter, endMeter, vehicleCharge(unit, rate, minutes, meterUnits));
+    }
+
+    private void persistTypeRate(Long typeId, double rate) {
+        if (typeId == null || typeId <= 0 || rate <= 0) {
+            return;
+        }
+        jdbcTemplate.update(
+                "UPDATE em_vehicle_type SET charge_rate = ? WHERE id = ? AND is_active = 1",
+                rate, typeId
+        );
     }
 
     private Long resolveCustomer(SaveInvoiceRequest request) {
@@ -724,13 +784,16 @@ public class InvoiceService {
         if (unit != null && "MIN".equalsIgnoreCase(unit.trim())) {
             return "MIN";
         }
+        if (unit != null && "METER".equalsIgnoreCase(unit.trim())) {
+            return "METER";
+        }
         if (unit != null && ("HOUR".equalsIgnoreCase(unit.trim()) || "HR".equalsIgnoreCase(unit.trim()))) {
             return "HOUR";
         }
         if (unit == null || unit.isBlank()) {
             return "HOUR";
         }
-        throw new RuntimeException("Charge must be per hour or per minute");
+        throw new RuntimeException("Charge must be per hour, per minute, or per meter");
     }
 
     private static String normalizePhone(String phone) {
