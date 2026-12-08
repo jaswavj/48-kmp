@@ -99,7 +99,10 @@ const buildBillHtml = (data: InvoicePrint) => {
   const endM = Number(data.endMeter) || 0;
   const meters = meterUnitsOf(startM, endM);
   const vehicle = data.vehicleTypeName || '—';
-  const rate = rateText(data);
+  const rateAmt = Number(data.chargeRate) || 0;
+  const rate = isMeter
+    ? (rateAmt > 0 ? `${money(rateAmt)} / நேரம் (Hour)` : '')
+    : rateText(data);
   const vehicleAmt = Number(data.vehicleCharge) || 0;
   const operatorAmt = Number(data.operatorCharge) || 0;
   const total = Number(data.totalCharge) || 0;
@@ -149,9 +152,9 @@ const buildBillHtml = (data: InvoicePrint) => {
           </div>
 
           <div class="kmp-fields">
-            ${isMeter ? field('தொடக்க மீட்டர்', 'Starting Meter', String(startM)) : field('வேலை ஆரம்ப நேரம்', 'Start Time', start)}
-            ${isMeter ? field('முடிவு மீட்டர்', 'End Meter', String(endM)) : field('வேலை முடிந்த நேரம்', 'End Time', end)}
-            ${isMeter ? field('மொத்த மீட்டர்', 'Total Meter', String(meters)) : field('மொத்த நேரம்', 'Total Time', duration)}
+            ${isMeter ? field('தொடக்க நேரம்', 'Starting Hour', String(startM)) : field('வேலை ஆரம்ப நேரம்', 'Start Time', start)}
+            ${isMeter ? field('முடிவு நேரம்', 'End Hour', String(endM)) : field('வேலை முடிந்த நேரம்', 'End Time', end)}
+            ${isMeter ? field('மொத்த நேரம்', 'Total Hour', String(meters)) : field('மொத்த நேரம்', 'Total Time', duration)}
             ${field('தொகை', 'Hire Amount', money(vehicleAmt))}
             ${field('ஆபரேட்டர் படி', 'Operator Charge', money(operatorAmt))}
             ${field('மொத்த தொகை', 'Total Amount', money(total), 'kmp-total')}
@@ -414,10 +417,14 @@ const waText = (data: InvoicePrint) => {
   const shop = data.companyName || 'KMP Earth Movers';
   const customer = hasVal(data.customerName) ? String(data.customerName).trim() : 'Customer';
   const isMeter = chargeUnitOf(data.chargeUnit) === 'METER';
+  const meters = meterUnitsOf(data.startMeter, data.endMeter);
   const job = isMeter
-    ? `Meter: ${Number(data.startMeter) || 0} - ${Number(data.endMeter) || 0} (${meterUnitsOf(data.startMeter, data.endMeter)})`
+    ? `Meter: ${Number(data.startMeter) || 0} - ${Number(data.endMeter) || 0} - ${meters} Hour`
     : `Time: ${shortTime(data.startTime) || '—'} - ${shortTime(data.endTime) || '—'} (${durationLabel(Number(data.totalMinutes) || 0)})`;
-  const rate = rateText(data);
+  const rateAmt = Number(data.chargeRate) || 0;
+  const rate = isMeter
+    ? (rateAmt > 0 ? `${money(rateAmt)} / Hour` : '')
+    : rateText(data);
   const due = Number(data.balance) || 0;
   return [
     `*${shop}*`,
