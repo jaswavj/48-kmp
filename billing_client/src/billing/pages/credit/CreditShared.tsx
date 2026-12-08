@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { creditApi, creditData, creditError } from '../../../api/credit/credit-api-service';
+import { displayDate } from '../../formatDate';
 import '../master/Master.css';
 import './Credit.css';
 
@@ -546,7 +547,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                       <label>Pending</label>
                       <span className={hasPend || type === 'OLD_DUE' || pending > 0 ? 'due' : ''}>{money(row.pending)}</span>
                     </div>
-                    <div><label>Date</label><span>{row.date}{row.time ? ` · ${row.time}` : ''}</span></div>
+                    <div><label>Date</label><span>{displayDate(row.date)}{row.time ? ` · ${row.time}` : ''}</span></div>
                     <div><label>{isCustomer ? 'Biller' : 'User'}</label><span>{row.userName || '—'}</span></div>
                   </div>
                 </article>

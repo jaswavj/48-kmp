@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { expenseApi, expenseError, expensePage } from '../../../api/expense/expense-api-service';
+import { displayDate } from '../../formatDate';
 import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPagination';
 import '../master/Master.css';
 import '../credit/Credit.css';
@@ -92,7 +93,7 @@ const ExpenseReportPage: React.FC = () => {
             </div>
             <div className="mst-card crd-stat">
               <div className="crd-stat-l">Report Period</div>
-              <div className="crd-stat-v" style={{ fontSize: '1rem' }}>{from} – {to}</div>
+              <div className="crd-stat-v" style={{ fontSize: '1rem' }}>{displayDate(from)} – {displayDate(to)}</div>
             </div>
           </div>
           <div className="mst-card">
@@ -110,7 +111,7 @@ const ExpenseReportPage: React.FC = () => {
                   {rows.map((row, i) => (
                     <tr key={row.id}>
                       <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
-                      <td>{row.dateTime}</td>
+                      <td>{displayDate(row.dateTime)}</td>
                       <td>{row.typeName}</td>
                       <td>{row.content}</td>
                       <td>{row.description || '—'}</td>

@@ -3,6 +3,7 @@ import { jsPDF } from 'jspdf';
 import { toast } from 'react-toastify';
 import { invoiceApi, invoiceData } from '../../../api/invoice/invoice-api-service';
 import jcb from '../../../assets/images/jcb.png';
+import { displayDate } from '../../formatDate';
 import { chargeUnitOf, meterUnitsOf, shortTime, unitSuffix } from './invoiceShared';
 
 export type InvoicePrint = {
@@ -37,11 +38,7 @@ const esc = (v: string) =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const money = (n: number) => `Rs. ${(Number(n) || 0).toFixed(2)}`;
 
-const fmtDate = (v?: string) => {
-  const s = String(v || '').slice(0, 10);
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : s || '—';
-};
+const fmtDate = (v?: string) => displayDate(v);
 
 const durationLabel = (mins: number) => {
   if (mins <= 0) return '—';
@@ -434,34 +431,38 @@ const waText = (data: InvoicePrint) => {
     `*Total: ${money(Number(data.totalCharge) || 0)}*`,
     `Paid: ${money(Number(data.paid) || 0)}`,
     due > 0.001 ? `*Due: ${money(due)}*` : '',
-    'PDF downloaded. Please attach the bill PDF in WhatsApp.',
     'Thank you.',
   ].filter(Boolean).join('\n');
+};
+
+const waPhoneOf = (phone?: string) => {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return '';
+  const last10 = digits.slice(-10);
+  if (digits.length === 10 || (digits.length === 11 && digits.startsWith('0'))) {
+    return `91${last10}`;
+  }
+  if (digits.startsWith('91') && digits.length >= 12) return digits.slice(0, 12);
+  return digits;
+};
+
+const openWhatsAppChat = (phone: string, text: string) => {
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    window.location.href = url;
+    return;
+  }
+  const opened = window.open(url, '_blank');
+  if (!opened) window.location.href = url;
 };
 
 export const shareInvoiceWhatsApp = async (id: number) => {
   const { data, blob, filename } = await buildInvoicePdf(id);
   downloadBlob(blob, filename);
-  const text = waText(data);
-  const file = new File([blob], filename, { type: 'application/pdf' });
-  const canFileShare =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: [file] });
-  if (canFileShare) {
-    try {
-      await navigator.share({ files: [file], title: `Bill ${data.invoiceNo || id}`, text });
-      return;
-    } catch (err: any) {
-      if (String(err?.name || '') === 'AbortError') return;
-    }
-  }
-  const digits = (data.customerPhone || '').replace(/\D/g, '');
-  if (digits.length < 10) {
-    toast.success('PDF downloaded. Add customer phone to share on WhatsApp.');
+  const phone = waPhoneOf(data.customerPhone);
+  if (!phone) {
+    toast.error('Enter customer phone number to open WhatsApp chat.');
     return;
   }
-  const waPhone = digits.length === 10 ? `91${digits}` : digits;
-  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank');
-  toast.success('PDF downloaded. Attach it in WhatsApp.');
+  openWhatsAppChat(phone, waText(data));
 };

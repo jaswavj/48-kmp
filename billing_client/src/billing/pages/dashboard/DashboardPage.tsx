@@ -17,6 +17,7 @@ import {
   type DashboardData,
 } from '../../../api/dashboard/dashboard-api-service';
 import { routerPathNames } from '../../../routes/routerPathNames';
+import { displayDate } from '../../formatDate';
 import { rupee } from '../invoice/invoiceShared';
 import './Dashboard.css';
 
@@ -44,11 +45,7 @@ const rangeFor = (period: Period) => {
   return { from: iso(from), to: iso(to) };
 };
 
-const prettyDate = (v?: string) => {
-  const s = String(v || '').slice(0, 10);
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : s || '—';
-};
+const prettyDate = (v?: string) => displayDate(v);
 
 const moneyShort = (n: number) => {
   const v = Number(n) || 0;
@@ -118,12 +115,10 @@ const DashboardPage: React.FC = () => {
 
   const inv = data?.invoice;
   const exp = data?.expense;
-  const todayLabel = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const now = new Date();
+  const todayLabel = displayDate(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  );
 
   return (
     <div className="dash-page">

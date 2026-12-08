@@ -8,6 +8,7 @@ import { routerPathNames } from '../../../routes/routerPathNames';
 import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPagination';
 import { hasModuleAccess, MENU_MODULE } from '../../config/menu.config';
 import { downloadInvoicePdf, shareInvoiceWhatsApp } from './invoicePdf';
+import { displayDate } from '../../formatDate';
 import { chargeUnitOf, formatDuration, meterUnitsOf, PAY_TYPES, rupee, shortTime, type InvoiceRow } from './invoiceShared';
 import './Invoice.css';
 
@@ -133,7 +134,7 @@ const InvoiceListPage: React.FC = () => {
                     {row.invoiceNo}
                     {hasDue ? <span className="inv-due-pill">Due</span> : null}
                   </strong>
-                  <em>{String(row.invoiceDate || '').slice(0, 10)}</em>
+                  <em>{displayDate(row.invoiceDate)}</em>
                 </div>
                 <b>{rupee(Number(row.totalCharge) || 0)}</b>
               </div>
