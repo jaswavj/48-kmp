@@ -124,15 +124,18 @@ const InvoiceListPage: React.FC = () => {
         <div className="inv-list">
           {rows.length === 0 && <p className="inv-empty">No invoices found.</p>}
           {rows.map((row) => {
-            const dueAmt = Number(row.balance) || 0;
-            const hasDue = dueAmt > 0.001;
+            const billed = Number(row.totalCharge) || 0;
+            const billedPaid = (Number(row.cashPaid) || 0) + (Number(row.bankPaid) || 0);
+            const billDue = Math.max(0, Math.round((billed - billedPaid) * 100) / 100);
+            const currentDue = Number(row.balance) || 0;
+            const hasBillDue = currentDue > 0.001;
             return (
-            <article key={row.id} className={`inv-list-card${hasDue ? ' has-due' : ''}`}>
+            <article key={row.id} className={`inv-list-card${hasBillDue ? ' has-due' : ''}`}>
               <div className="inv-list-top">
                 <div>
                   <strong>
                     {row.invoiceNo}
-                    {hasDue ? <span className="inv-due-pill">Due</span> : null}
+                    {hasBillDue ? <span className="inv-due-pill">Due</span> : null}
                   </strong>
                   <em>{displayDate(row.invoiceDate)}</em>
                 </div>
@@ -161,7 +164,8 @@ const InvoiceListPage: React.FC = () => {
                     {row.paymentModeId !== 1 && row.paymentType ? ` / ${PAY_TYPES[Number(row.paymentType)] || ''}` : ''}
                   </span>
                 </div>
-                <div><label>Due</label><span className={hasDue ? 'due' : ''}>{rupee(dueAmt)}</span></div>
+                <div><label>Bill due</label><span className={billDue > 0.001 ? 'due' : ''}>{rupee(billDue)}</span></div>
+                <div><label>Current due</label><span className={currentDue > 0.001 ? 'due' : ''}>{rupee(currentDue)}</span></div>
               </div>
               <div className="inv-list-acts">
                 <button

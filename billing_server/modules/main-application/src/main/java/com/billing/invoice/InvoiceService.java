@@ -358,7 +358,22 @@ public class InvoiceService {
             data.setCompanyBankDetails(blank(company.getBankDetails()));
         }
         data.setAmountInWords(AmountInWords.from(nz(row.getTotalCharge())));
+        double billBalance = nz(row.getBalance());
+        double accountBalance = customerAccountBalance(row.getCustomerId());
+        data.setOldBalance(round2(Math.max(0, accountBalance - billBalance)));
         return data;
+    }
+
+    private double customerAccountBalance(Long customerId) {
+        if (customerId == null || customerId <= 0) {
+            return 0;
+        }
+        List<Double> rows = jdbcTemplate.query(
+                "SELECT COALESCE(balance, 0) FROM customer_account WHERE customer_id = ?",
+                (rs, i) -> rs.getDouble(1),
+                customerId
+        );
+        return rows.isEmpty() ? 0 : rows.get(0);
     }
 
     private static String blank(String value) {

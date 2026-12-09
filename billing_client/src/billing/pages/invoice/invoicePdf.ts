@@ -26,6 +26,7 @@ export type InvoicePrint = {
   totalCharge?: number;
   paid?: number;
   balance?: number;
+  oldBalance?: number;
   paymentMode?: string;
   companyName?: string;
   companyAddress?: string;
@@ -426,6 +427,8 @@ const waText = (data: InvoicePrint) => {
     ? (rateAmt > 0 ? `${money(rateAmt)} / Hour` : '')
     : rateText(data);
   const due = Number(data.balance) || 0;
+  const oldBalance = Number(data.oldBalance) || 0;
+  const totalBalance = oldBalance + due;
   return [
     `*${shop}*`,
     `Dear ${customer},`,
@@ -437,7 +440,9 @@ const waText = (data: InvoicePrint) => {
     `Operator: ${money(Number(data.operatorCharge) || 0)}`,
     `*Total: ${money(Number(data.totalCharge) || 0)}*`,
     `Paid: ${money(Number(data.paid) || 0)}`,
-    due > 0.001 ? `*Due: ${money(due)}*` : '',
+    due > 0.001 ? `Bill balance: ${money(due)}` : `Bill balance: ${money(0)}`,
+    `Old balance: ${money(oldBalance)}`,
+    `*Total balance: ${money(totalBalance)}*`,
     'Thank you.',
   ].filter(Boolean).join('\n');
 };

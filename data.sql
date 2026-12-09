@@ -159,7 +159,7 @@ CREATE TABLE `customer_account` (
 /*Data for the table `customer_account` */
 
 insert  into `customer_account`(`id`,`customer_id`,`advance`,`balance`,`branch_id`) values 
-(2,2,0.00,0.00,1);
+(2,2,0.00,4000.00,1);
 
 /*Table structure for table `customers` */
 
@@ -270,12 +270,15 @@ CREATE TABLE `em_invoice` (
   PRIMARY KEY (`id`),
   KEY `idx_em_invoice_date` (`invoice_date`),
   KEY `idx_em_invoice_customer` (`customer_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `em_invoice` */
 
 insert  into `em_invoice`(`id`,`invoice_no`,`invoice_date`,`customer_id`,`cus_name`,`cus_phone`,`vehicle_type_id`,`vehicle_type_name`,`charge_unit`,`charge_rate`,`start_time`,`end_time`,`total_minutes`,`vehicle_charge`,`operator_charge`,`total_charge`,`cash_paid`,`bank_paid`,`paid`,`balance`,`is_balance`,`payment_mode`,`payment_type`,`uid`,`entry_date`,`entry_time`,`is_cancelled`,`branch_id`,`cus_address`,`start_meter`,`end_meter`) values 
-(1,'26-1','2026-12-08',2,'Jaswa','8667214152',1,'JCB','METER',1000.00,'12:53:00','13:16:00',23,5000.00,100.00,5100.00,5100.00,0.00,5100.00,0.00,0,1,0,1,'2026-12-08','12:16:32',0,1,'sss',650.00,655.00);
+(1,'26-1','2026-12-08',2,'Jaswa','8667214152',1,'JCB','METER',1000.00,'12:53:00','13:16:00',23,5000.00,100.00,5100.00,5100.00,0.00,5100.00,0.00,0,1,0,1,'2026-12-08','12:16:32',0,1,'sss',650.00,655.00),
+(2,'26-2','2026-12-09',2,'Jaswa','8667214152',1,'JCB','METER',1000.00,'00:00:00','00:00:00',0,9000.00,100.00,9100.00,5000.00,0.00,9100.00,0.00,1,1,0,1,'2026-12-09','12:44:21',0,1,'sss',1.00,10.00),
+(3,'26-3','2026-12-09',2,'Jaswa','8667214152',1,'JCB','METER',1200.00,'00:00:00','00:00:00',0,12000.00,100.00,12100.00,12100.00,0.00,12100.00,0.00,0,1,0,1,'2026-12-09','12:44:59',0,1,'sss',10.00,20.00),
+(4,'26-4','2026-12-09',2,'Jaswa','8667214152',1,'JCB','METER',1200.00,'00:00:00','00:00:00',0,4800.00,100.00,4900.00,0.00,0.00,900.00,4000.00,1,1,0,1,'2026-12-09','12:45:32',0,1,'sss',1.00,5.00);
 
 /*Table structure for table `em_vehicle_type` */
 
@@ -294,7 +297,7 @@ CREATE TABLE `em_vehicle_type` (
 /*Data for the table `em_vehicle_type` */
 
 insert  into `em_vehicle_type`(`id`,`name`,`charge_unit`,`charge_rate`,`is_active`,`branch_id`) values 
-(1,'JCB','METER',1000.00,1,1),
+(1,'JCB','METER',1200.00,1,1),
 (2,'TIPPER','MIN',10.00,1,1);
 
 /*Table structure for table `expense_entry` */
@@ -602,9 +605,12 @@ CREATE TABLE `prod_bill_due` (
   `time` time NOT NULL,
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `prod_bill_due` */
+
+insert  into `prod_bill_due`(`id`,`customer_id`,`amount`,`cash_paid`,`bank_paid`,`balance`,`pay_mode`,`pay_type`,`txn_type`,`notes`,`uid`,`date`,`time`,`branch_id`) values 
+(1,2,5000.000,5000.000,0.000,4000.000,1,1,'COLLECTION','26-2 4100.00, 26-4 900.00',1,'2026-12-09','12:47:02',1);
 
 /*Table structure for table `prod_bill_due_collection` */
 
@@ -867,12 +873,16 @@ CREATE TABLE `prod_ledger` (
   KEY `idx_customer` (`customer_id`),
   KEY `idx_supplier` (`supplier_id`),
   KEY `idx_date_time` (`date_time`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `prod_ledger` */
 
 insert  into `prod_ledger`(`id`,`bill_type`,`bill_id`,`customer_id`,`supplier_id`,`payment_mode`,`bill_amount`,`cash_paid`,`bank_paid`,`payment_type`,`uid`,`date_time`,`branch_id`) values 
-(1,13,1,2,NULL,1,5100.00,5100.00,0.00,0,1,'2026-12-08 12:16:32',1);
+(1,13,1,2,NULL,1,5100.00,5100.00,0.00,0,1,'2026-12-08 12:16:32',1),
+(2,13,2,2,NULL,1,9100.00,5000.00,0.00,0,1,'2026-12-09 12:44:21',1),
+(3,13,3,2,NULL,1,12100.00,12100.00,0.00,0,1,'2026-12-09 12:44:59',1),
+(4,13,4,2,NULL,1,4900.00,0.00,0.00,0,1,'2026-12-09 12:45:32',1),
+(5,2,1,2,NULL,1,5000.00,5000.00,0.00,1,1,'2026-12-09 12:47:02',1);
 
 /*Table structure for table `prod_lifecycle` */
 

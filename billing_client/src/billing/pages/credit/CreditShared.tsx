@@ -122,10 +122,6 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
           <strong>{money(totals?.totalDue || 0)}</strong>
           <em>{totals?.dueCount ?? 0} {party.toLowerCase()}{(totals?.dueCount || 0) === 1 ? '' : 's'}</em>
         </button>
-        <div className="crd-kpi-card">
-          <span>Advance</span>
-          <strong className="ok">{money(totals?.totalAdvance || 0)}</strong>
-        </div>
       </div>
 
       <section className="crd-card">
@@ -243,10 +239,8 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
       const res = await creditApi.customerAccount(id);
       const data = creditData<Account>(res);
       setAccount(data);
-      const canCollect = (data.balance || 0) > 0.005;
-      const nextType = canCollect ? 'COLLECTION' : 'ADVANCE';
-      setEntryType(nextType);
-      resetAmounts(nextType, data.balance || 0);
+      setEntryType('COLLECTION');
+      resetAmounts('COLLECTION', data.balance || 0);
       setNotes('');
       setFormError('');
     } catch (err) {
@@ -287,28 +281,49 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
   };
 
   const onTypeChange = (type: string) => {
-    if (type === 'COLLECTION' && !canCollect) {
-      setEntryType('ADVANCE');
-      resetAmounts('ADVANCE', account?.balance || 0);
-      return;
-    }
+    if (type === 'COLLECTION' && !canCollect) return;
     setEntryType(type);
     resetAmounts(type, account?.balance || 0);
     setFormError('');
   };
 
+  const dueBills = useMemo(() => (
+    (account?.timeline || [])
+      .filter((row) => (row.type || '').toUpperCase() === 'INVOICE' && (row.pending || 0) > 0.005)
+      .slice()
+      .sort((a, b) => {
+        const da = a.date || '';
+        const db = b.date || '';
+        if (da !== db) return da < db ? -1 : 1;
+        return (a.refId || 0) - (b.refId || 0);
+      })
+  ), [account]);
+
+  const billSplit = useMemo(() => {
+    let left = Math.max(0, parseFloat(amount) || 0);
+    let running = account?.balance || 0;
+    const rows = dueBills.map((bill) => {
+      const due = Number(bill.pending) || 0;
+      const apply = Math.min(due, left);
+      left = Math.max(0, left - apply);
+      running = Math.max(0, running - apply);
+      return {
+        bill,
+        due,
+        apply,
+        billBalance: Math.max(0, due - apply),
+        currentBalance: running,
+        selected: apply > 0.005,
+      };
+    });
+    const currentBalance = Math.max(0, (account?.balance || 0) - (parseFloat(amount) || 0));
+    return { rows, currentBalance };
+  }, [dueBills, amount, account]);
+
   const onAmount = (value: string) => {
     setAmount(value);
     applyMode(payMode, parseFloat(value) || 0);
   };
-
-  const remaining = useMemo(() => {
-    if (entryType !== 'COLLECTION') return 0;
-    const cash = parseFloat(cashPaid) || 0;
-    const bank = parseFloat(bankPaid) || 0;
-    const paid = payMode === '1' ? cash : payMode === '2' ? bank : cash + bank;
-    return Math.max(0, (account?.balance || 0) - paid);
-  }, [entryType, cashPaid, bankPaid, payMode, account]);
 
   const submit = async () => {
     setFormError('');
@@ -355,11 +370,9 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
         notes,
       };
       const res = await creditApi.saveCustomerEntry(id, payload);
-      const saved = creditData<{ entryType: string; newBalance?: number; newAdvance?: number }>(res);
+      const saved = creditData<{ entryType: string; newBalance?: number }>(res);
       if (saved.entryType === 'COLLECTION') {
-        toast.success(`Remaining balance: ${money(saved.newBalance)}`);
-      } else if (saved.entryType === 'ADVANCE') {
-        toast.success(`Total advance: ${money(saved.newAdvance)}`);
+        toast.success(`Current balance: ${money(saved.newBalance)}`);
       } else {
         toast.success(`Account balance: ${money(saved.newBalance)}`);
       }
@@ -375,7 +388,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
     return <div className="crd-page"><p className="crd-empty">Loading account…</p></div>;
   }
 
-  const amountClass = entryType === 'OLD_DUE' ? 'old' : entryType === 'ADVANCE' ? 'advance' : 'collect';
+  const amountClass = entryType === 'OLD_DUE' ? 'old' : 'collect';
   const showPay = entryType !== 'OLD_DUE';
   const showCash = showPay && (payMode === '1' || payMode === '3');
   const showBank = showPay && (payMode === '2' || payMode === '3');
@@ -384,9 +397,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
     ? 'Saving…'
     : entryType === 'OLD_DUE'
       ? 'Save old due'
-      : entryType === 'ADVANCE'
-        ? 'Save advance'
-        : isCustomer ? 'Collect payment' : 'Pay due';
+      : isCustomer ? 'Collect payment' : 'Pay due';
 
   return (
     <div className="crd-page crd-page-account">
@@ -410,10 +421,6 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
           <strong>{money(account.balance)}</strong>
         </div>
         <div className="crd-kpi-card">
-          <span>Advance</span>
-          <strong className="ok">{money(account.advance)}</strong>
-        </div>
-        <div className="crd-kpi-card">
           <span>{isCustomer ? 'Invoices' : 'Purchases'}</span>
           <strong>{account.count}</strong>
         </div>
@@ -427,15 +434,14 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
             <button type="button" className={entryType === 'COLLECTION' ? 'on' : ''} disabled={!canCollect} onClick={() => onTypeChange('COLLECTION')}>
               {isCustomer ? 'Collect' : 'Pay due'}
             </button>
-            <button type="button" className={entryType === 'ADVANCE' ? 'on' : ''} onClick={() => onTypeChange('ADVANCE')}>Advance</button>
             <button type="button" className={entryType === 'OLD_DUE' ? 'on' : ''} onClick={() => onTypeChange('OLD_DUE')}>Old due</button>
           </div>
         </div>
         {!canCollect && (
-          <p className="crd-hint">No due balance. You can add advance or old due.</p>
+          <p className="crd-hint">No due balance. You can add old due.</p>
         )}
         <div className="crd-fg">
-          <label>{entryType === 'OLD_DUE' ? 'Old due amount' : entryType === 'ADVANCE' ? 'Advance amount' : 'Amount'}</label>
+          <label>{entryType === 'OLD_DUE' ? 'Old due amount' : 'Amount'}</label>
           <input
             className={`crd-inp crd-amt ${amountClass}`}
             inputMode="decimal"
@@ -513,9 +519,30 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
           />
         </div>
         {entryType === 'COLLECTION' && (
-          <div className={`crd-remain ${remaining > 0.001 ? 'due' : ''}`}>
-            <span>Remaining</span>
-            <strong>{money(remaining)}</strong>
+          <div className="crd-split">
+            <div className="crd-split-h">Oldest due bill first</div>
+            {billSplit.rows.length === 0 ? (
+              <p className="crd-empty">No open bills.</p>
+            ) : (
+              billSplit.rows.map((row) => (
+                <div key={row.bill.refId} className={`crd-split-row ${row.selected ? 'on' : ''}`}>
+                  <div className="crd-split-top">
+                    <b>{row.bill.docNo || 'Bill'}</b>
+                    <span>{displayDate(row.bill.date)}</span>
+                  </div>
+                  <div className="crd-split-grid">
+                    <div><label>Bill due</label><span>{money(row.due)}</span></div>
+                    <div><label>This payment</label><span>{money(row.apply)}</span></div>
+                    <div><label>Bill balance</label><span className={row.billBalance > 0.005 ? 'due' : ''}>{money(row.billBalance)}</span></div>
+                    <div><label>Current balance</label><span className={row.currentBalance > 0.005 ? 'due' : ''}>{money(row.currentBalance)}</span></div>
+                  </div>
+                </div>
+              ))
+            )}
+            <div className={`crd-remain ${billSplit.currentBalance > 0.001 ? 'due' : ''}`}>
+              <span>Current balance</span>
+              <strong>{money(billSplit.currentBalance)}</strong>
+            </div>
           </div>
         )}
         {formError && <p className="crd-hint err">{formError}</p>}
@@ -530,7 +557,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
           <p className="crd-empty">No transactions found.</p>
         ) : (
           <div className="crd-tx-list">
-            {account.timeline.map((row, i) => {
+            {account.timeline.filter((row) => (row.type || '').toUpperCase() !== 'ADVANCE').map((row, i) => {
               const { type, pending, hasPend, badge, label } = txMeta(row, isCustomer);
               return (
                 <article key={`${type}-${i}-${row.date}-${row.time}`} className={`crd-tx ${hasPend || type === 'OLD_DUE' ? 'due' : ''}`}>

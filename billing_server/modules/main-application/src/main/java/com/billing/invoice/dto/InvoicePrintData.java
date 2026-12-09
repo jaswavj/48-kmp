@@ -11,4 +11,6 @@ public class InvoicePrintData extends InvoiceListRow {
     private String companyGstin;
     private String companyBankDetails;
     private String amountInWords;
+    /** Customer account balance before this bill. */
+    private Double oldBalance;
 }

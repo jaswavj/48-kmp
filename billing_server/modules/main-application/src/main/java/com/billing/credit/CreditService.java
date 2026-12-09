@@ -156,7 +156,7 @@ public class CreditService {
                     customerId, 0L, request, uid,
                     "SELECT balance FROM customer_account WHERE customer_id = ? FOR UPDATE",
                     "INSERT INTO prod_bill_due (customer_id, amount, cash_paid, bank_paid, balance, pay_mode, pay_type, txn_type, notes, uid, date, time) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, 'COLLECTION', NULL, ?, CURRENT_DATE(), CURRENT_TIME())",
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, 'COLLECTION', ?, ?, CURRENT_DATE(), CURRENT_TIME())",
                     "UPDATE customer_account SET balance = ? WHERE customer_id = ?",
                     2, "No account balance due to collect."
             );
@@ -231,9 +231,11 @@ public class CreditService {
         if (amount <= 0) {
             throw new RuntimeException("Payment amount must be greater than zero.");
         }
-        double newBalance = Math.max(0, currentBalance - amount);
+        double newBalance = Math.max(0, round2(currentBalance - amount));
         int payMode = nzInt(request.getPayMode(), 1);
         int payType = nzInt(request.getPayType(), 0);
+        String billNote = customerId > 0 ? settleOldestInvoices(customerId, amount) : "";
+        String notes = joinNotes(request.getNotes(), billNote);
         long dueId = insertDue(insertSql, ps -> {
             ps.setLong(1, partyId);
             ps.setDouble(2, amount);
@@ -242,11 +244,71 @@ public class CreditService {
             ps.setDouble(5, newBalance);
             ps.setInt(6, payMode);
             ps.setInt(7, payType);
-            ps.setLong(8, uid);
+            ps.setString(8, notes);
+            ps.setLong(9, uid);
         });
         insertLedger(ledgerType, dueId, customerId, supplierId, payMode, amount, cash, bank, payType, uid);
         jdbcTemplate.update(updateSql, newBalance, partyId);
         return result("COLLECTION", newBalance, null);
+    }
+
+    /** Pays the oldest open invoice first, then the next, until the amount is used. */
+    private String settleOldestInvoices(long customerId, double amount) {
+        double left = round2(amount);
+        if (left <= 0) {
+            return "";
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, invoice_no, balance FROM em_invoice " +
+                        "WHERE customer_id = ? AND is_cancelled = 0 AND balance > 0.001 " +
+                        "ORDER BY invoice_date ASC, id ASC FOR UPDATE",
+                customerId
+        );
+        List<String> parts = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            if (left <= 0.001) {
+                break;
+            }
+            double due = round2(toDouble(row.get("balance")));
+            double apply = Math.min(due, left);
+            if (apply <= 0.001) {
+                continue;
+            }
+            jdbcTemplate.update(
+                    "UPDATE em_invoice SET paid = COALESCE(paid, 0) + ?, balance = GREATEST(0, balance - ?) WHERE id = ?",
+                    apply, apply, toLong(row.get("id"))
+            );
+            Object noObj = row.get("invoice_no");
+            String no = noObj == null ? "" : nz(String.valueOf(noObj)).trim();
+            parts.add((no.isEmpty() ? "Bill" : no) + " " + String.format(java.util.Locale.US, "%.2f", apply));
+            left = round2(left - apply);
+        }
+        String note = String.join(", ", parts);
+        return note.length() > 240 ? note.substring(0, 240) : note;
+    }
+
+    private String joinNotes(String notes, String billNote) {
+        String typed = notes == null ? "" : notes.trim();
+        String bills = billNote == null ? "" : billNote.trim();
+        if (typed.isEmpty()) {
+            return bills.isEmpty() ? null : bills;
+        }
+        if (bills.isEmpty()) {
+            return typed;
+        }
+        String joined = typed + " | " + bills;
+        return joined.length() > 240 ? joined.substring(0, 240) : joined;
+    }
+
+    private double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    private long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return Long.parseLong(String.valueOf(value));
     }
 
     private Double lockBalance(String sql, Long partyId) {
