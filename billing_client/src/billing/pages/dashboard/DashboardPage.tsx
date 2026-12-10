@@ -273,32 +273,6 @@ const DashboardPage: React.FC = () => {
           <div className="dash-split">
             <section className="dash-card">
               <div className="dash-card-h">
-                <span><i className="fas fa-file-invoice" /> Recent invoices</span>
-                <button className="dash-link" type="button" onClick={() => navigate(routerPathNames.invoiceList)}>List</button>
-              </div>
-              {!data.recentInvoices.length ? (
-                <p className="dash-empty">No invoices in this period.</p>
-              ) : (
-                <div className="dash-list">
-                  {data.recentInvoices.map((r) => (
-                    <button
-                      key={r.id}
-                      className="dash-row"
-                      type="button"
-                      onClick={() => navigate(`${routerPathNames.createInvoice}?edit=${r.id}`)}
-                    >
-                      <div className="meta">
-                        <strong>{r.invoiceNo} · {r.customerName || 'Walk-in'}</strong>
-                        <span>{prettyDate(r.invoiceDate)} · {r.vehicleTypeName || '—'}</span>
-                      </div>
-                      <b className={Number(r.balance) > 0.001 ? 'due' : undefined}>{rupee(r.totalCharge)}</b>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-            <section className="dash-card">
-              <div className="dash-card-h">
                 <span><i className="fas fa-money-bill-wave" /> Recent expenses</span>
                 <button className="dash-link" type="button" onClick={() => navigate(routerPathNames.expense.report)}>Report</button>
               </div>

@@ -860,6 +860,13 @@ button.crd-kpi-card {
   font-weight: 700;
 }
 
+.crd-split-note {
+  margin: -2px 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
 .crd-split-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

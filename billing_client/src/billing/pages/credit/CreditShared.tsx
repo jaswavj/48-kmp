@@ -530,6 +530,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                     <b>{row.bill.docNo || 'Bill'}</b>
                     <span>{displayDate(row.bill.date)}</span>
                   </div>
+                  {row.bill.notes ? <div className="crd-split-note">{row.bill.notes}</div> : null}
                   <div className="crd-split-grid">
                     <div><label>Bill due</label><span>{money(row.due)}</span></div>
                     <div><label>This payment</label><span>{money(row.apply)}</span></div>

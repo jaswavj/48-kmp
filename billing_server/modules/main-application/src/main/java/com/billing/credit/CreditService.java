@@ -87,7 +87,7 @@ public class CreditService {
         List<TimelineRow> timeline = new ArrayList<>();
         List<TimelineRow> invoices = jdbcTemplate.query(
                 "SELECT i.invoice_no, i.total_charge, i.paid, i.balance, i.invoice_date, i.entry_time, "
-                        + "i.vehicle_type_name, i.start_time, i.end_time, i.id, "
+                        + "i.vehicle_type_name, i.start_time, i.end_time, i.start_meter, i.end_meter, i.charge_unit, i.id, "
                         + "COALESCE(u.user_name, '—') AS user_name "
                         + "FROM em_invoice i LEFT JOIN users u ON u.id = i.uid "
                         + "WHERE i.customer_id = ? AND i.is_cancelled = 0 ORDER BY i.id DESC",
@@ -97,6 +97,10 @@ public class CreditService {
                     String typeName = nz(rs.getString("vehicle_type_name"));
                     String start = shortClock(rs.getTime("start_time"));
                     String end = shortClock(rs.getTime("end_time"));
+                    double startM = rs.getDouble("start_meter");
+                    double endM = rs.getDouble("end_meter");
+                    String unit = nz(rs.getString("charge_unit")).toUpperCase();
+                    boolean hourReading = !"MIN".equals(unit) && endM > startM + 0.001;
                     row.setDocNo(nz(rs.getString("invoice_no")));
                     row.setAmount(rs.getDouble("total_charge"));
                     row.setPaid(rs.getDouble("paid"));
@@ -106,7 +110,11 @@ public class CreditService {
                     row.setUserName(nz(rs.getString("user_name")));
                     row.setRefId(rs.getLong("id"));
                     String detail = typeName;
-                    if (!start.isEmpty() || !end.isEmpty()) {
+                    if (hourReading) {
+                        double hours = Math.round((endM - startM) * 100.0) / 100.0;
+                        detail = (detail.isEmpty() ? "" : detail + " · ")
+                                + fmtQty(startM) + "–" + fmtQty(endM) + " (" + fmtQty(hours) + " hr)";
+                    } else if (!start.isEmpty() || !end.isEmpty()) {
                         detail = (detail.isEmpty() ? "" : detail + "  ") + start + "–" + end;
                     }
                     row.setNotes(detail);
@@ -454,6 +462,13 @@ public class CreditService {
     private String shortClock(Time time) {
         String value = asTime(time);
         return value.length() >= 5 ? value.substring(0, 5) : value;
+    }
+
+    private String fmtQty(double value) {
+        if (Math.abs(value - Math.rint(value)) < 0.001) {
+            return String.valueOf((long) Math.rint(value));
+        }
+        return String.format(java.util.Locale.US, "%.2f", value);
     }
 
     private String nz(String value) {
