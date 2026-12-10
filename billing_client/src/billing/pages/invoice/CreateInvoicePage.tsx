@@ -6,7 +6,7 @@ import { invoiceApi, invoiceData, invoiceError, invoicePage } from '../../../api
 import ListPagination, { DEFAULT_PAGE_SIZE, emptyPage, type PageResult } from '../../components/ListPagination';
 import { routerPathNames } from '../../../routes/routerPathNames';
 import { downloadInvoicePdf, shareInvoiceWhatsApp } from './invoicePdf';
-import { chargeUnitOf, formatDuration, meterUnitsOf, n2, rupee, shortTime, unitSuffix, type InvoiceRow } from './invoiceShared';
+import { chargeUnitOf, formatDuration, meterUnitsOf, n2, rupee, shortTime, unitSuffix, usesMeterReading, type InvoiceRow } from './invoiceShared';
 import './Invoice.css';
 
 type Customer = { id: number; name: string; phone: string; address?: string; dueBalance?: number };
@@ -30,7 +30,7 @@ const durationMinutes = (start: string, end: string) => {
 };
 
 const vehicleChargeOf = (unit: string, rate: number, mins: number, meters = 0) => {
-  if (chargeUnitOf(unit) === 'METER') {
+  if (usesMeterReading(unit)) {
     if (meters <= 0) return 0;
     return Math.round(meters * rate * 100) / 100;
   }
@@ -96,7 +96,7 @@ const CreateInvoicePage: React.FC = () => {
 
   const selected = types.find((t) => t.id === vehicleTypeId) || (typeSnap && typeSnap.id === vehicleTypeId ? typeSnap : undefined);
   const unit = chargeUnitOf(selected?.chargeUnit);
-  const isMeter = unit === 'METER';
+  const isMeter = usesMeterReading(unit);
   const mins = durationMinutes(startTime, endTime);
   const meters = meterUnitsOf(startMeter, endMeter);
   const overnight = Boolean(startTime && endTime && endTime < startTime);
@@ -342,7 +342,7 @@ const CreateInvoicePage: React.FC = () => {
     const rate = parseFloat(typeRate) || 0;
     if (!editTypeId || !blockType) {
       if (rate <= 0) {
-        toast.warning('Enter charge per hour, minute, or meter');
+        toast.warning('Enter charge per hour');
         return;
       }
     }
@@ -356,7 +356,7 @@ const CreateInvoicePage: React.FC = () => {
         await invoiceApi.saveType({
           id: editTypeId || undefined,
           name: typeName.trim(),
-          chargeUnit: typeUnit,
+          chargeUnit: 'HOUR',
           chargeRate: rate,
         });
         toast.success(editTypeId ? 'Vehicle type updated' : 'Vehicle type added');
@@ -508,7 +508,7 @@ const CreateInvoicePage: React.FC = () => {
     }
     if (isMeter) {
       if (meters <= 0) {
-        toast.warning('End meter must be greater than starting meter');
+        toast.warning('Ending hour must be greater than starting hour');
         return;
       }
     } else if (!startTime || !endTime) {
@@ -734,7 +734,7 @@ const CreateInvoicePage: React.FC = () => {
                 + Add type
               </button>
             </div>
-            {types.length === 0 && <p className="inv-hint">Add a vehicle type to set the hourly, per-minute, or per-meter charge.</p>}
+            {types.length === 0 && <p className="inv-hint">Add a vehicle type to set the hourly charge.</p>}
           </div>
           {!isMeter && (
             <>
@@ -751,7 +751,7 @@ const CreateInvoicePage: React.FC = () => {
           {isMeter && (
             <>
               <div className="inv-fg">
-                <label>Starting meter <span className="req">*</span></label>
+                <label>Starting Hour <span className="req">*</span></label>
                 <input
                   className="inv-inp"
                   inputMode="decimal"
@@ -763,7 +763,7 @@ const CreateInvoicePage: React.FC = () => {
                 />
               </div>
               <div className="inv-fg">
-                <label>End meter <span className="req">*</span></label>
+                <label>Ending Hour <span className="req">*</span></label>
                 <input
                   className="inv-inp"
                   inputMode="decimal"
@@ -796,7 +796,7 @@ const CreateInvoicePage: React.FC = () => {
           </div>
         </div>
         {!isMeter && overnight && mins > 0 && <p className="inv-hint">Overnight job — billed into next day.</p>}
-        {isMeter && meters > 0 && <p className="inv-hint ok">Meter used {meters} · {rupee(liveRate)} × {meters} = {rupee(vehicleCharge)}</p>}
+        {isMeter && meters > 0 && <p className="inv-hint ok">{meters} hour · {rupee(liveRate)} × {meters} = {rupee(vehicleCharge)}</p>}
         <div className="inv-sums" style={{ marginTop: 12 }}>
           {!isMeter && (
             <div className="inv-sum">
@@ -806,7 +806,7 @@ const CreateInvoicePage: React.FC = () => {
           )}
           {isMeter && (
             <div className="inv-sum">
-              <span>Total meter</span>
+              <span>Total hour</span>
               <strong>{meters || '—'}</strong>
             </div>
           )}
@@ -1029,13 +1029,11 @@ const CreateInvoicePage: React.FC = () => {
               <div className="inv-fg" style={{ marginTop: 10 }}>
                 <label>Charge unit</label>
                 <div className="inv-unit">
-                  <button type="button" className={typeUnit === 'HOUR' ? 'on' : ''} onClick={() => setTypeUnit('HOUR')}>Per hour</button>
-                  <button type="button" className={typeUnit === 'MIN' ? 'on' : ''} onClick={() => setTypeUnit('MIN')}>Per minute</button>
-                  <button type="button" className={typeUnit === 'METER' ? 'on' : ''} onClick={() => setTypeUnit('METER')}>Per meter</button>
+                  <button type="button" className="on">Per hour</button>
                 </div>
               </div>
               <div className="inv-fg" style={{ marginTop: 10 }}>
-                <label>Charge rate <span className="req">*</span></label>
+                <label>Charge rate / hour <span className="req">*</span></label>
                 <input
                   className="inv-inp"
                   inputMode="decimal"

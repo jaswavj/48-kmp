@@ -196,7 +196,7 @@ public class InvoiceService {
         LocalTime start;
         LocalTime end;
         int minutes;
-        if ("METER".equals(type.getChargeUnit())) {
+        if (usesMeterReading(type.getChargeUnit())) {
             start = LocalTime.MIDNIGHT;
             end = LocalTime.MIDNIGHT;
             minutes = 0;
@@ -398,7 +398,7 @@ public class InvoiceService {
         LocalTime start;
         LocalTime end;
         int minutes;
-        if ("METER".equals(type.getChargeUnit())) {
+        if (usesMeterReading(type.getChargeUnit())) {
             start = LocalTime.MIDNIGHT;
             end = LocalTime.MIDNIGHT;
             minutes = 0;
@@ -594,9 +594,13 @@ public class InvoiceService {
         return vehicleCharge(unit, rate, minutes, 0);
     }
 
+    static boolean usesMeterReading(String unit) {
+        return !"MIN".equals(unit);
+    }
+
     static double vehicleCharge(String unit, Double rate, int minutes, double meterUnits) {
         double r = nz(rate);
-        if ("METER".equals(unit)) {
+        if (usesMeterReading(unit)) {
             return round2(Math.max(0, meterUnits) * r);
         }
         if ("MIN".equals(unit)) {
@@ -615,14 +619,14 @@ public class InvoiceService {
         }
         double startMeter = round2(Math.max(0, nz(request.getStartMeter())));
         double endMeter = round2(Math.max(0, nz(request.getEndMeter())));
-        if ("METER".equals(unit)) {
+        if (usesMeterReading(unit)) {
             if (endMeter <= startMeter) {
                 throw new RuntimeException("End meter must be greater than starting meter");
             }
         } else if (minutes <= 0) {
             throw new RuntimeException("End time must be after start time");
         }
-        double meterUnits = "METER".equals(unit) ? round2(endMeter - startMeter) : 0;
+        double meterUnits = usesMeterReading(unit) ? round2(endMeter - startMeter) : 0;
         return new JobCharge(rate, startMeter, endMeter, vehicleCharge(unit, rate, minutes, meterUnits));
     }
 

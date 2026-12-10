@@ -39,9 +39,11 @@ export const chargeUnitOf = (unit?: string): ChargeUnit => {
 export const unitSuffix = (unit?: string) => {
   const u = chargeUnitOf(unit);
   if (u === 'MIN') return 'min';
-  if (u === 'METER') return 'meter';
   return 'hr';
 };
+
+/** Hour and meter types both take start/end meter readings. */
+export const usesMeterReading = (unit?: string) => chargeUnitOf(unit) !== 'MIN';
 
 export const meterUnitsOf = (start?: number | string, end?: number | string) => {
   const from = Number(start) || 0;

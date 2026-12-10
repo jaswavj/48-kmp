@@ -9,7 +9,7 @@ import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPaginati
 import { hasModuleAccess, MENU_MODULE } from '../../config/menu.config';
 import { downloadInvoicePdf, shareInvoiceWhatsApp } from './invoicePdf';
 import { displayDate } from '../../formatDate';
-import { chargeUnitOf, formatDuration, meterUnitsOf, PAY_TYPES, rupee, shortTime, type InvoiceRow } from './invoiceShared';
+import { formatDuration, meterUnitsOf, PAY_TYPES, rupee, shortTime, usesMeterReading, type InvoiceRow } from './invoiceShared';
 import './Invoice.css';
 
 const isoLocal = (d: Date) => {
@@ -147,9 +147,9 @@ const InvoiceListPage: React.FC = () => {
               </div>
               <div className="inv-list-grid">
                 <div><label>Type</label><span>{row.vehicleTypeName || '—'}</span></div>
-                {chargeUnitOf(row.chargeUnit) === 'METER' ? (
+                {usesMeterReading(row.chargeUnit) ? (
                   <div>
-                    <label>Meter</label>
+                    <label>Hour</label>
                     <span>{Number(row.startMeter) || 0}–{Number(row.endMeter) || 0} · {meterUnitsOf(row.startMeter, row.endMeter)}</span>
                   </div>
                 ) : (

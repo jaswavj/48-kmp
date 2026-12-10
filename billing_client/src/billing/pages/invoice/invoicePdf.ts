@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 import { invoiceApi, invoiceData } from '../../../api/invoice/invoice-api-service';
 import jcb from '../../../assets/images/jcb.png';
 import { displayDate } from '../../formatDate';
-import { chargeUnitOf, meterUnitsOf, shortTime, unitSuffix } from './invoiceShared';
+import { meterUnitsOf, shortTime, unitSuffix, usesMeterReading } from './invoiceShared';
 
 export type InvoicePrint = {
   id: number;
@@ -95,7 +95,7 @@ const buildBillHtml = (data: InvoicePrint) => {
   const end = shortTime(data.endTime) || '—';
   const mins = Number(data.totalMinutes) || 0;
   const duration = durationLabel(mins);
-  const isMeter = chargeUnitOf(data.chargeUnit) === 'METER';
+  const isMeter = usesMeterReading(data.chargeUnit);
   const startM = Number(data.startMeter) || 0;
   const endM = Number(data.endMeter) || 0;
   const meters = meterUnitsOf(startM, endM);
@@ -417,7 +417,7 @@ export const downloadInvoicePdf = async (id: number) => {
 const waText = (data: InvoicePrint) => {
   const shop = data.companyName || 'KMP Earth Movers';
   const customer = hasVal(data.customerName) ? String(data.customerName).trim() : 'Customer';
-  const isMeter = chargeUnitOf(data.chargeUnit) === 'METER';
+  const isMeter = usesMeterReading(data.chargeUnit);
   const meters = meterUnitsOf(data.startMeter, data.endMeter);
   const job = isMeter
     ? `Meter: ${Number(data.startMeter) || 0} - ${Number(data.endMeter) || 0} - ${meters} Hour`
