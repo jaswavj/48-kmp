@@ -301,23 +301,22 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
 
   const billSplit = useMemo(() => {
     let left = Math.max(0, parseFloat(amount) || 0);
-    let running = account?.balance || 0;
+    let running = 0;
     const rows = dueBills.map((bill) => {
       const due = Number(bill.pending) || 0;
       const apply = Math.min(due, left);
       left = Math.max(0, left - apply);
-      running = Math.max(0, running - apply);
+      running += due;
       return {
         bill,
         due,
         apply,
-        billBalance: Math.max(0, due - apply),
+        billBalance: due,
         currentBalance: running,
         selected: apply > 0.005,
       };
     });
-    const currentBalance = Math.max(0, (account?.balance || 0) - (parseFloat(amount) || 0));
-    return { rows, currentBalance };
+    return { rows, finalBalance: account?.balance || 0 };
   }, [dueBills, amount, account]);
 
   const onAmount = (value: string) => {
@@ -372,7 +371,7 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
       const res = await creditApi.saveCustomerEntry(id, payload);
       const saved = creditData<{ entryType: string; newBalance?: number }>(res);
       if (saved.entryType === 'COLLECTION') {
-        toast.success(`Current balance: ${money(saved.newBalance)}`);
+        toast.success(`Final balance: ${money(saved.newBalance)}`);
       } else {
         toast.success(`Account balance: ${money(saved.newBalance)}`);
       }
@@ -535,14 +534,14 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                     <div><label>Bill due</label><span>{money(row.due)}</span></div>
                     <div><label>This payment</label><span>{money(row.apply)}</span></div>
                     <div><label>Bill balance</label><span className={row.billBalance > 0.005 ? 'due' : ''}>{money(row.billBalance)}</span></div>
-                    <div><label>Current balance</label><span className={row.currentBalance > 0.005 ? 'due' : ''}>{money(row.currentBalance)}</span></div>
+                    <div><label>Final balance</label><span className={row.currentBalance > 0.005 ? 'due' : ''}>{money(row.currentBalance)}</span></div>
                   </div>
                 </div>
               ))
             )}
-            <div className={`crd-remain ${billSplit.currentBalance > 0.001 ? 'due' : ''}`}>
-              <span>Current balance</span>
-              <strong>{money(billSplit.currentBalance)}</strong>
+            <div className={`crd-remain ${billSplit.finalBalance > 0.001 ? 'due' : ''}`}>
+              <span>Final balance</span>
+              <strong>{money(billSplit.finalBalance)}</strong>
             </div>
           </div>
         )}
