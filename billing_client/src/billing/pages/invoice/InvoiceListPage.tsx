@@ -184,15 +184,6 @@ const InvoiceListPage: React.FC = () => {
                 >
                   <i className="fab fa-whatsapp" /> WhatsApp
                 </button>
-                {canCreate && (
-                  <button
-                    className="inv-btn inv-btn-ghost"
-                    type="button"
-                    onClick={() => navigate(`${routerPathNames.createInvoice}?edit=${row.id}`)}
-                  >
-                    <i className="fas fa-edit" /> Edit
-                  </button>
-                )}
                 <button className="inv-btn inv-btn-danger" type="button" onClick={() => setDeleteRow(row)}>
                   <i className="fas fa-trash" /> Delete
                 </button>
