@@ -21,6 +21,7 @@ type TimelineRow = {
   amount: number | null;
   paid: number | null;
   pending: number | null;
+  billDue?: number | null;
   date: string;
   time: string;
   userName: string;
@@ -254,15 +255,13 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
 
   const canCollect = (account?.balance || 0) > 0.005;
 
-  const resetAmounts = (type: string, balance: number) => {
+  const resetAmounts = (type: string, _balance: number) => {
+    setAmount('');
+    setCashPaid('');
+    setBankPaid('');
+    setPayMode('1');
     if (type === 'COLLECTION') {
-      setAmount(Math.max(0, balance).toFixed(2));
-      applyMode('1', Math.max(0, balance));
-    } else {
-      setAmount('');
-      setCashPaid('');
-      setBankPaid('');
-      setPayMode('1');
+      applyMode('1', 0);
     }
   };
 
@@ -303,21 +302,27 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
     let left = Math.max(0, parseFloat(amount) || 0);
     let running = 0;
     const rows = dueBills.map((bill) => {
-      const due = Number(bill.pending) || 0;
-      const apply = Math.min(due, left);
+      const total = Number(bill.amount) || 0;
+      const remaining = Number(bill.pending) || 0;
+      const original = Number(bill.billDue) > 0.005 ? Number(bill.billDue) : remaining;
+      const apply = Math.min(remaining, left);
       left = Math.max(0, left - apply);
-      running += due;
+      const currentBill = Math.max(0, remaining - apply);
+      running += currentBill;
       return {
         bill,
-        due,
+        total,
+        original,
+        remaining,
         apply,
-        billBalance: due,
-        currentBalance: running,
+        currentBill,
+        finalBalance: running,
         selected: apply > 0.005,
       };
     });
-    return { rows, finalBalance: account?.balance || 0 };
-  }, [dueBills, amount, account]);
+    const currentTotal = rows.length ? rows[rows.length - 1].finalBalance : 0;
+    return { rows, finalBalance: currentTotal };
+  }, [dueBills, amount]);
 
   const onAmount = (value: string) => {
     setAmount(value);
@@ -531,10 +536,11 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                   </div>
                   {row.bill.notes ? <div className="crd-split-note">{row.bill.notes}</div> : null}
                   <div className="crd-split-grid">
-                    <div><label>Bill due</label><span>{money(row.due)}</span></div>
+                    <div><label>Bill total</label><span>{money(row.total)}</span></div>
+                    <div><label>Bill balance</label><span>{money(row.original)}</span></div>
+                    <div><label>Current balance</label><span className={row.currentBill > 0.005 ? 'due' : ''}>{money(row.currentBill)}</span></div>
                     <div><label>This payment</label><span>{money(row.apply)}</span></div>
-                    <div><label>Bill balance</label><span className={row.billBalance > 0.005 ? 'due' : ''}>{money(row.billBalance)}</span></div>
-                    <div><label>Final balance</label><span className={row.currentBalance > 0.005 ? 'due' : ''}>{money(row.currentBalance)}</span></div>
+                    <div><label>Final balance</label><span className={row.finalBalance > 0.005 ? 'due' : ''}>{money(row.finalBalance)}</span></div>
                   </div>
                 </div>
               ))

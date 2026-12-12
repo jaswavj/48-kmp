@@ -86,7 +86,7 @@ public class CreditService {
 
         List<TimelineRow> timeline = new ArrayList<>();
         List<TimelineRow> invoices = jdbcTemplate.query(
-                "SELECT i.invoice_no, i.total_charge, i.paid, i.balance, i.invoice_date, i.entry_time, "
+                "SELECT i.invoice_no, i.total_charge, i.paid, i.balance, i.bill_balance, i.current_balance, i.cash_paid, i.bank_paid, i.invoice_date, i.entry_time, "
                         + "i.vehicle_type_name, i.start_time, i.end_time, i.start_meter, i.end_meter, i.charge_unit, i.id, "
                         + "COALESCE(u.user_name, '—') AS user_name "
                         + "FROM em_invoice i LEFT JOIN users u ON u.id = i.uid "
@@ -102,9 +102,21 @@ public class CreditService {
                     String unit = nz(rs.getString("charge_unit")).toUpperCase();
                     boolean hourReading = !"MIN".equals(unit) && endM > startM + 0.001;
                     row.setDocNo(nz(rs.getString("invoice_no")));
-                    row.setAmount(rs.getDouble("total_charge"));
+                    double totalCharge = rs.getDouble("total_charge");
+                    double remaining = rs.getDouble("current_balance");
+                    boolean noCurrent = rs.wasNull();
+                    double billedDue = rs.getDouble("bill_balance");
+                    boolean noBill = rs.wasNull() || billedDue <= 0.001;
+                    if (noCurrent) {
+                        remaining = rs.getDouble("balance");
+                    }
+                    if (noBill) {
+                        billedDue = round2(totalCharge - rs.getDouble("cash_paid") - rs.getDouble("bank_paid"));
+                    }
+                    row.setAmount(totalCharge);
                     row.setPaid(rs.getDouble("paid"));
-                    row.setPending(rs.getDouble("balance"));
+                    row.setPending(remaining);
+                    row.setBillDue(Math.max(remaining, Math.max(0, billedDue)));
                     row.setDate(asDate(rs.getDate("invoice_date")));
                     row.setTime(shortClock(rs.getTime("entry_time")));
                     row.setUserName(nz(rs.getString("user_name")));
@@ -283,8 +295,11 @@ public class CreditService {
                 continue;
             }
             jdbcTemplate.update(
-                    "UPDATE em_invoice SET paid = COALESCE(paid, 0) + ?, balance = GREATEST(0, balance - ?) WHERE id = ?",
-                    apply, apply, toLong(row.get("id"))
+                    "UPDATE em_invoice SET paid = COALESCE(paid, 0) + ?, "
+                            + "balance = GREATEST(0, balance - ?), "
+                            + "current_balance = GREATEST(0, COALESCE(current_balance, balance) - ?) "
+                            + "WHERE id = ?",
+                    apply, apply, apply, toLong(row.get("id"))
             );
             Object noObj = row.get("invoice_no");
             String no = noObj == null ? "" : nz(String.valueOf(noObj)).trim();

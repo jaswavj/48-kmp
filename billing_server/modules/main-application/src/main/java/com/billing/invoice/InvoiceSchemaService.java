@@ -52,6 +52,8 @@ public class InvoiceSchemaService {
                             + "bank_paid DECIMAL(12,2) NOT NULL DEFAULT 0.00, "
                             + "paid DECIMAL(12,2) NOT NULL DEFAULT 0.00, "
                             + "balance DECIMAL(12,2) NOT NULL DEFAULT 0.00, "
+                            + "bill_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00, "
+                            + "current_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00, "
                             + "is_balance INT NOT NULL DEFAULT 0, "
                             + "payment_mode INT NOT NULL DEFAULT 1, "
                             + "payment_type INT NOT NULL DEFAULT 0, "
@@ -68,6 +70,18 @@ public class InvoiceSchemaService {
             ensureColumn("em_invoice", "cus_address", "TEXT NULL");
             ensureColumn("em_invoice", "start_meter", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
             ensureColumn("em_invoice", "end_meter", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
+            ensureColumn("em_invoice", "bill_balance", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
+            ensureColumn("em_invoice", "current_balance", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
+            try {
+                jdbcTemplate.update(
+                        "UPDATE em_invoice SET "
+                                + "bill_balance = GREATEST(IFNULL(balance, 0), ROUND(IFNULL(total_charge, 0) - IFNULL(cash_paid, 0) - IFNULL(bank_paid, 0), 2)), "
+                                + "current_balance = IFNULL(balance, 0) "
+                                + "WHERE IFNULL(bill_balance, 0) = 0 AND IFNULL(current_balance, 0) = 0"
+                );
+            } catch (Exception ignored) {
+                // existing shops keep working until the columns are added
+            }
             Integer type = jdbcTemplate.query(
                     "SELECT id FROM bill_type WHERE id = ?",
                     rs -> rs.next() ? rs.getInt(1) : 0,

@@ -9,6 +9,8 @@ public class TimelineRow {
     private Double amount;
     private Double paid;
     private Double pending;
+    /** Original unpaid amount when the bill was saved. */
+    private Double billDue;
     private String date;
     private String time;
     private String userName;

@@ -245,8 +245,8 @@ public class InvoiceService {
                     "INSERT INTO em_invoice (invoice_no, invoice_date, customer_id, cus_name, cus_phone, cus_address, "
                             + "vehicle_type_id, vehicle_type_name, charge_unit, charge_rate, start_time, end_time, "
                             + "start_meter, end_meter, total_minutes, vehicle_charge, operator_charge, total_charge, cash_paid, bank_paid, "
-                            + "paid, balance, is_balance, payment_mode, payment_type, uid, entry_date, entry_time, is_cancelled) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), CURTIME(), 0)",
+                            + "paid, balance, bill_balance, current_balance, is_balance, payment_mode, payment_type, uid, entry_date, entry_time, is_cancelled) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), CURTIME(), 0)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, invoiceNo);
@@ -275,10 +275,12 @@ public class InvoiceService {
             ps.setDouble(20, bankPaid);
             ps.setDouble(21, paid);
             ps.setDouble(22, balance);
-            ps.setInt(23, balance > 0.001 ? 1 : 0);
-            ps.setInt(24, mode);
-            ps.setInt(25, payType);
-            ps.setLong(26, uid);
+            ps.setDouble(23, balance);
+            ps.setDouble(24, balance);
+            ps.setInt(25, balance > 0.001 ? 1 : 0);
+            ps.setInt(26, mode);
+            ps.setInt(27, payType);
+            ps.setLong(28, uid);
             return ps;
         }, keys);
         long invoiceId = requireGeneratedId(keys);
@@ -444,7 +446,7 @@ public class InvoiceService {
                 "UPDATE em_invoice SET invoice_date=?, customer_id=?, cus_name=?, cus_phone=?, cus_address=?, vehicle_type_id=?, "
                         + "vehicle_type_name=?, charge_unit=?, charge_rate=?, start_time=?, end_time=?, start_meter=?, end_meter=?, total_minutes=?, "
                         + "vehicle_charge=?, operator_charge=?, total_charge=?, cash_paid=?, bank_paid=?, paid=?, "
-                        + "balance=?, is_balance=?, payment_mode=?, payment_type=?, uid=? WHERE id=? AND is_cancelled=0",
+                        + "balance=?, bill_balance=?, current_balance=?, is_balance=?, payment_mode=?, payment_type=?, uid=? WHERE id=? AND is_cancelled=0",
                 date,
                 customerId != null && customerId > 0 ? customerId : null,
                 customerName,
@@ -465,6 +467,8 @@ public class InvoiceService {
                 cashPaid,
                 bankPaid,
                 paid,
+                balance,
+                balance,
                 balance,
                 balance > 0.001 ? 1 : 0,
                 mode,

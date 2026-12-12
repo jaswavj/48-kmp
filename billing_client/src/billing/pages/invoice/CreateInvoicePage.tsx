@@ -540,9 +540,6 @@ const CreateInvoicePage: React.FC = () => {
       toast.success(`Invoice ${res.invoiceNo} ${savedId ? 'updated' : 'saved'}`);
       resetInvoice();
       setLastPdf(pdfId ? { id: pdfId, no: res.invoiceNo } : null);
-      if (pdfId) {
-        void downloadInvoicePdf(pdfId).catch((err) => toast.error(invoiceError(err, 'Could not download PDF')));
-      }
       if (editParam > 0) {
         navigate(routerPathNames.createInvoice, { replace: true });
       }
